@@ -30,17 +30,15 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        working-directory: ./personal-website
         run: npm ci
 
       - name: Build site
-        working-directory: ./personal-website
         run: npm run docs:build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: personal-website/docs/.vitepress/dist
+          path: docs/.vitepress/dist
 
   deploy:
     environment:
