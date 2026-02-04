@@ -10,6 +10,7 @@ export default defineConfig({
   srcDir: '.',
   lang: 'zh-CN',
   lastUpdated: true,
+  ignoreDeadLinks: true,
 
   themeConfig: {
     siteTitle: 'AbyssalRealm',
