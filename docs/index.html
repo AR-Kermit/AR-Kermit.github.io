@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#090a0b">
+    <title>AR_Kermit</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+    <script defer src="seasons.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>
+        <span>AR_Kermit</span>
+        <svg viewBox="0 0 729 94" aria-hidden="true" fill-rule="evenodd">
+          <defs>
+            <linearGradient id="stone" x2="0" y2="1">
+              <stop stop-color="#e2e1da"/>
+              <stop offset="1" stop-color="#b9bab6"/>
+            </linearGradient>
+            <g id="letters">
+              <!-- A R -->
+              <path d="M0 84 43 0H58L101 84H86L75 62H35L41 51H69L50.5 13 15 84Z"/>
+              <path d="M113 84V0H167Q197 0 197 26Q197 47 176 51L201 84H184L160 52H126V84ZM126 11.5V40.5H166Q184 40.5 184 26T166 11.5Z"/>
+              <!-- K e r -->
+              <path d="M295 0H308V35H323L361 0H379L335 40 381 84H362L323 46.5H308V84H295Z"/>
+              <path d="M456 58H396Q397 75 417 75H424Q440 75 443 66H456Q452 85 424 85H417Q383 85 383 54Q383 23 417 23H423Q456 23 456 53ZM396 49H443Q442 33 423 33H417Q398 33 396 49Z"/>
+              <path d="M471 84V24H483V35Q489 24 505 24H518V35H505Q483.5 35 483.5 55V84Z"/>
+              <!-- m i t -->
+              <path d="M531 84V24H543V33Q549 23 565 23Q582 23 588 35Q596 23 614 23Q641 23 641 49V84H628.5V51Q628.5 34 611 34Q591.5 34 591.5 53V84H579V51Q579 34 562 34Q543.5 34 543.5 53V84Z"/>
+              <path d="M658 0H671V12H658ZM658.25 24H670.75V84H658.25Z"/>
+              <path d="M692 7H704.5V24H728V34.5H704.5V61Q704.5 73 717 73H729V84H715Q692 84 692 62V34.5H681V24H692Z"/>
+            </g>
+          </defs>
+          <use href="#letters" fill="url(#stone)"/>
+          <path fill="#b9bab6" d="M214 82H280V92H214Z"/>
+        </svg>
+      </h1>
+      <canvas aria-hidden="true"></canvas>
+      <button type="button" aria-label="切换到夏天" hidden></button>
+    </main>
+  </body>
+</html>
