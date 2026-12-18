@@ -28,8 +28,11 @@ let time = 0, elapsed = 0, snow = 0, frame, last
 let growth = 0, initialGrowth = 0, gold, winter
 
 // Height of the upper edges, including the curved shoulders of e, r and m.
+const hyphen = word.querySelector('#hyphen')
+const hyphenX = hyphen.x.baseVal.value
+const hyphenEdge = [hyphenX, hyphenX + hyphen.width.baseVal.value, hyphen.y.baseVal.value]
 const ledges = [
-  [43, 58, 0], [113, 187, 0, 167, 20, 5, true], [214, 280, 82],
+  [43, 58, 0], [113, 187, 0, 167, 20, 5, true], hyphenEdge,
   [295, 308, 0], [361, 379, 0], [388, 451, 23, 420, 31, 10],
   [471, 483, 24], [493, 518, 24, 505, -12, 3, true],
   [531, 543, 24], [549, 587, 23, 565, 21, 9], [589, 637, 23, 614, 24, 9],
@@ -75,7 +78,7 @@ for (const edge of ledges) {
     const x = mix(a, b, random())
     grass.push({
       x, y: ground(x, edge) + 1.2, phase: random() * .65,
-      height: (5 + 24 * random() ** 2) * patch * (a === 214 ? .55 : 1),
+      height: (5 + 24 * random() ** 2) * patch * (edge === hyphenEdge ? .55 : 1),
       lean: random() - .5, shade: Math.floor(random() * 5), bud: random()
     })
   }
@@ -262,7 +265,7 @@ const colors = [
 
 // Follow the outer twig even as the younger tree folds its branches in.
 const perch = branches.filter(b => b.y > 120).reduce((a, b) => a.x < b.x ? a : b)
-const flower = createFlower()
+const flower = createFlower((hyphenEdge[0] + hyphenEdge[1]) / 2, hyphenEdge[2])
 let flight = 0, landing = 0, fireflyX = 382, fireflyY = -79
 
 function fly() {

@@ -1,18 +1,18 @@
 // Use the landscape's clock, wind and coordinate system so the flower stays
 // rooted in the grass through resizes and interrupted season changes.
-function createFlower() {
+function createFlower(rootX, rootY) {
   const trigger = document.querySelector('.flower')
   const dialog = document.querySelector('dialog')
   const codes = dialog.querySelectorAll('.codes button')
   let watered = -Infinity, thanked = -Infinity, lean = 0, attention = 0
-  const flower = { x: 247, y: 42, visit: 0, resize: positionTrigger, draw }
+  const flower = { x: rootX, y: rootY - 39, visit: 0, resize: positionTrigger, draw }
 
   function positionTrigger() {
     // Keep the hit area still while the flower bends toward the pointer.
     const stem = 39 * Math.max(.62, unit)
-    trigger.style.left = (247 - left) * unit + 'px'
-    trigger.style.top = (82 - topY) * unit - stem + 6 + 'px'
-    trigger.style.setProperty('--guide', Math.max(17, 112 * unit - stem - 15) + 'px')
+    trigger.style.left = (rootX - left) * unit + 'px'
+    trigger.style.top = (rootY - topY) * unit - stem + 6 + 'px'
+    trigger.style.setProperty('--guide', Math.max(17, (rootY + 30) * unit - stem - 15) + 'px')
   }
 
   function zoom(selected) {
@@ -61,13 +61,13 @@ function createFlower() {
     const interested = !dialog.open && trigger.matches(':hover, :focus-visible')
     attention = reduced.matches ? 0 : mix(attention, Number(interested), .18)
     const scale = Math.max(.62, unit)
-    const sway = wind(247) * 5 + attention * lean * 7
+    const sway = wind(rootX) * 5 + attention * lean * 7
     const height = 39 + 5 * bloom + 2 * attention
-    flower.x = 247 + sway * scale / unit
-    flower.y = 82 - height * scale / unit
+    flower.x = rootX + sway * scale / unit
+    flower.y = rootY - height * scale / unit
 
     ctx.save()
-    ctx.translate(247, 82)
+    ctx.translate(rootX, rootY)
     ctx.scale(scale / unit, scale / unit)
     const stem = frost > .5 ? '#acc1c6' : autumn > .5 ? '#bba063' : '#93ad62'
     blade(0, 1, sway, -height, -3, 1.5, stem)

@@ -1,1 +1,1 @@
-# [AR_Kermit](https://ar-kermit.github.io/)
+# [AR-Kermit](https://ar-kermit.github.io/)
