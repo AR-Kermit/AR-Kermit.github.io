@@ -7,6 +7,7 @@
     <title>AR_Kermit</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <script defer src="flower.js"></script>
     <script defer src="seasons.js"></script>
   </head>
   <body>
@@ -38,7 +39,37 @@
         </svg>
       </h1>
       <canvas aria-hidden="true"></canvas>
-      <button type="button" aria-label="切换到夏天" hidden></button>
+      <button type="button" class="season" aria-label="切换到夏天" hidden>
+        <span class="season-hint" aria-hidden="true">轻点空白处，四季流转</span>
+      </button>
+      <a class="project" href="https://github.com/AR-Kermit/Jetbrains-UEToolkit" target="_blank" rel="noopener"
+         aria-label="开源项目 UE Toolkit（在新标签页打开 GitHub）">
+        <span>UE Toolkit ↗</span>
+      </a>
+      <button type="button" class="flower" aria-label="给小花浇点水，打开赞助方式" aria-haspopup="dialog" hidden>
+        <span>给小花浇点水 ♡</span>
+      </button>
+      <dialog aria-labelledby="support-title">
+        <form method="dialog">
+          <button class="close" aria-label="关闭赞助窗口" autofocus>×</button>
+        </form>
+        <h2 id="support-title">给小花浇点水</h2>
+        <p>感谢你让这里继续生长</p>
+        <div class="support-links">
+          <a href="https://ifdian.net/a/ar_kermit" target="_blank" rel="noopener">爱发电 ↗</a>
+          <a href="https://liberapay.com/AR_Kermit/donate" target="_blank" rel="noopener">Liberapay ↗</a>
+        </div>
+        <div class="codes">
+          <button type="button" aria-pressed="false" aria-label="放大支付宝赞助码">
+            <img data-src="support/alipay.png" alt="支付宝赞助二维码">
+            支付宝
+          </button>
+          <button type="button" aria-pressed="false" aria-label="放大微信支付赞助码">
+            <img data-src="support/wechat.png" alt="微信支付赞助二维码">
+            微信支付
+          </button>
+        </div>
+      </dialog>
     </main>
   </body>
 </html>

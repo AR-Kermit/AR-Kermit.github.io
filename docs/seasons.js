@@ -1,9 +1,12 @@
 const canvas = document.querySelector('canvas')
 const ctx = canvas.getContext('2d')
 const word = document.querySelector('h1')
-const button = document.querySelector('button')
+const button = document.querySelector('.season')
+const hint = button.querySelector('.season-hint')
+const project = document.querySelector('.project')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const names = ['春天', '夏天', '秋天', '冬天']
+const seasons = ['spring', 'summer', 'autumn', 'winter']
 const { sin, cos, PI } = Math
 const clamp = v => Math.max(0, Math.min(1, v))
 const mix = (a, b, t) => a + (b - a) * t
@@ -257,6 +260,102 @@ const colors = [
   ['#895223', '#ae6928', '#c58a30', '#d9a444', '#efc66a']
 ].map(row => row.map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))))
 
+// Follow the outer twig even as the younger tree folds its branches in.
+const perch = branches.filter(b => b.y > 120).reduce((a, b) => a.x < b.x ? a : b)
+const flower = createFlower()
+let flight = 0, landing = 0, fireflyX = 382, fireflyY = -79
+
+function fly() {
+  const t = flight % 24
+  landing = smooth((t - 6) / 6) * (1 - smooth((t - 15) / 6))
+  const phase = t * PI / 12
+  const x = 382 - 68 * sin(phase) + 7 * sin(phase * 5)
+  const y = -79 + 32 * sin(phase * 2) + 7 * sin(phase * 7)
+  fireflyX = mix(x, perch.px - 5 / unit, landing)
+  fireflyY = mix(y, perch.py - 5 / unit, landing)
+  if (flower.visit) {
+    fireflyX = mix(fireflyX, flower.x + 20 / unit, flower.visit)
+    fireflyY = mix(fireflyY, flower.y - 54 / unit, flower.visit) - 36 * sin(PI * flower.visit)
+  }
+}
+
+function drawFirefly() {
+  if (!project.classList.contains('open')) fly()
+  const x = Math.max(136, (fireflyX - left) * unit)
+  const y = (fireflyY - topY) * unit
+  project.style.setProperty('--flight', `translate(${x}px, ${y}px)`)
+
+  // Keep the light and its touch target legible on small screens.
+  ctx.save()
+  ctx.translate(left + x / unit, topY + y / unit)
+  ctx.scale(1 / unit, 1 / unit)
+  const pulse = .5 + .5 * sin(time * 2.6 + sin(time * 1.3))
+  const [spring, summer, autumn, frost] = weights
+  const red = 220 * spring + 184 * summer + 255 * autumn + 174 * frost
+  const green = 249 - 68 * autumn - 22 * frost
+  const blue = 100 + 38 * summer - 28 * autumn + 155 * frost
+  const tint = alpha => `rgba(${red}, ${green}, ${blue}, ${alpha})`
+  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 24 + pulse * 10)
+  halo.addColorStop(0, tint(1))
+  halo.addColorStop(.22, tint(.36))
+  halo.addColorStop(.58, tint(.09))
+  halo.addColorStop(1, tint(0))
+  ctx.globalAlpha = .48 + .38 * pulse
+  ctx.fillStyle = halo
+  ctx.fillRect(-35, -35, 70, 70)
+
+  ctx.globalAlpha = spring + summer
+  const flutter = .35 * sin(time * 28) * (1 - landing)
+  leaf(1, -1, -2.4 + flutter, 8, '#edf6cfaa')
+  leaf(1, -1, -1.4 - flutter, 7, '#f6ffe2aa')
+  ctx.globalAlpha = frost
+  ctx.strokeStyle = '#daf5ff'
+  ctx.lineWidth = 1.15
+  ctx.rotate(.2 * time)
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(PI / 3)
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(0, 8)
+    ctx.moveTo(-2, 6)
+    ctx.lineTo(0, 4)
+    ctx.lineTo(2, 6)
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
+  ctx.fillStyle = '#ffffed'
+  ctx.shadowColor = tint(1)
+  ctx.shadowBlur = 6
+  ctx.beginPath()
+  ctx.arc(0, 0, 2.6 + .7 * pulse - frost, 0, 2 * PI)
+  ctx.fill()
+  ctx.restore()
+}
+
+const rippleColors = ['#c6e697', '#87cfac', '#f1bd71', '#c5e5ff']
+const ripples = []
+
+function drawRipples() {
+  if (!ripples.length) return
+  ctx.save()
+  ctx.lineWidth = 1 / unit
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const { x, y, start, color } = ripples[i]
+    const t = (time - start) / 1.25
+    if (t >= 1) {
+      ripples.splice(i, 1)
+      continue
+    }
+    ctx.strokeStyle = color
+    ctx.globalAlpha = .55 * (1 - t) ** 2
+    const radius = 5 + 78 * (1 - (1 - t) ** 2)
+    ctx.beginPath()
+    ctx.arc(left + x / unit, topY + y / unit, radius / unit, 0, 2 * PI)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 function paint() {
   ctx.clearRect(left, topY, right - left, bottomY - topY)
   const [spring, summer, autumn, frost] = weights
@@ -270,7 +369,10 @@ function paint() {
   drawBranches()
   drawLeaves(palette)
   drawGrass(palette)
+  flower.draw()
   drawSnow()
+  drawRipples()
+  drawFirefly()
 }
 
 function resize() {
@@ -284,6 +386,7 @@ function resize() {
   canvas.width = Math.round(canvas.clientWidth * ratio)
   canvas.height = Math.round(canvas.clientHeight * ratio)
   ctx.setTransform(unit * ratio, 0, 0, unit * ratio, box.left * ratio, box.top * ratio)
+  flower.resize()
   paint()
 }
 
@@ -293,6 +396,7 @@ function tick(now) {
   if (dt < .03) return
   last = now
   time += dt
+  if (!project.classList.contains('open')) flight += dt
   elapsed += dt
   const progress = smooth(elapsed / (season === 3 ? 3.8 : 2.8))
   weights = from.map((v, i) => mix(v, Number(i === season), progress))
@@ -309,6 +413,7 @@ function tick(now) {
 function start() {
   cancelAnimationFrame(frame)
   if (reduced.matches) {
+    ripples.length = 0
     weights = names.map((_, i) => Number(i === season))
     growth = Number(season !== 0)
     snow = season === 3 ? .85 : 0
@@ -320,9 +425,57 @@ function start() {
   }
 }
 
-button.addEventListener('click', () => {
+const reveal = () => project.classList.add('open')
+const hide = () => project.classList.remove('open')
+// Flying past an idle cursor should not reveal the label.
+project.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') reveal()
+})
+project.addEventListener('pointerleave', e => {
+  if (e.pointerType === 'mouse' && !project.matches(':focus-visible')) hide()
+})
+project.addEventListener('focus', () => {
+  if (project.matches(':focus-visible')) reveal()
+})
+project.addEventListener('blur', hide)
+project.addEventListener('click', e => {
+  if (e.detail && !project.classList.contains('open')) {
+    e.preventDefault()
+    reveal()
+  }
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') hide()
+})
+
+function updateSeasonButton() {
+  const next = (season + 1) % names.length
+  button.dataset.next = seasons[next]
+  button.setAttribute('aria-label', '切换到' + names[next])
+}
+
+// Storage can be unavailable, including when previewing the page locally.
+try {
+  if (sessionStorage.getItem('seasonsExplored')) hint.remove()
+} catch {}
+
+button.addEventListener('click', e => {
+  hide()
   season = (season + 1) % names.length
-  button.setAttribute('aria-label', '切换到' + names[(season + 1) % names.length])
+  if (hint.isConnected) {
+    if (reduced.matches) hint.remove()
+    else {
+      const opacity = getComputedStyle(hint).opacity
+      hint.animate([{ opacity }, { opacity: 0 }], 450).onfinish = () => hint.remove()
+    }
+    try { sessionStorage.setItem('seasonsExplored', '1') } catch {}
+  }
+  if (!reduced.matches) {
+    const x = e.detail ? e.clientX : canvas.clientWidth / 2
+    const y = e.detail ? e.clientY : canvas.clientHeight * .88
+    ripples.push({ x, y, start: time, color: rippleColors[season] })
+  }
+  updateSeasonButton()
   from = weights
   initialGrowth = growth
   elapsed = 0
@@ -332,4 +485,6 @@ window.addEventListener('resize', resize)
 reduced.addEventListener('change', start)
 resize()
 start()
+project.classList.add('firefly')
+updateSeasonButton()
 button.hidden = false
