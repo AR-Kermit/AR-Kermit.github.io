@@ -453,6 +453,7 @@ document.addEventListener('keydown', e => {
 
 function updateSeasonButton() {
   const next = (season + 1) % names.length
+  button.parentElement.dataset.season = seasons[season]
   button.dataset.next = seasons[next]
   button.setAttribute('aria-label', '切换到' + names[next])
 }

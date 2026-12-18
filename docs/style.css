@@ -72,6 +72,74 @@ button {
   .firefly { cursor: url("cursors/net.svg") 10 10, pointer; }
 }
 
+.github {
+  --glow: #b8df94;
+  position: absolute;
+  top: max(12px, 2.5vh, env(safe-area-inset-top));
+  right: max(12px, 2.5vw, env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #f5f5ef;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+[data-season="summer"] .github { --glow: #f3ef89; }
+[data-season="autumn"] .github { --glow: #ffbb6a; }
+[data-season="winter"] .github { --glow: #a6dfff; }
+
+.github img { opacity: .5; }
+
+.github span {
+  position: absolute;
+  right: 100%;
+  padding-right: 10px;
+  white-space: nowrap;
+  font: 14px system-ui, sans-serif;
+  color: var(--glow);
+  text-shadow: 0 0 12px var(--glow);
+  opacity: 0;
+  transform: translateX(6px);
+  pointer-events: none;
+}
+
+.github:focus-visible {
+  outline: 2px solid var(--glow);
+  outline-offset: 2px;
+}
+
+.github:focus-visible img,
+.github:focus-visible span {
+  opacity: 1;
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .github:hover img, .github:hover span {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .github { width: 48px; height: 48px; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .github img { transition: opacity .22s; }
+  .github span { transition: opacity .22s, transform .22s; }
+}
+
+@media (forced-colors: active) {
+  .github img { display: none; }
+  .github span { position: static; opacity: 1; transform: none; }
+  .github { width: auto; }
+}
+
 .season-hint {
   position: absolute;
   left: 50%;
