@@ -1,6 +1,6 @@
 body {
   margin: 0;
-  background: #090a0b;
+  background: #070e16;
   color: #deded9;
 }
 
@@ -9,7 +9,7 @@ main {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: radial-gradient(ellipse at 51% 63%, #111311, #090a0b 62%, #070809);
+  background: radial-gradient(ellipse 65% 58% at 52% 61%, #0e2425, transparent 82%), linear-gradient(#050912, #081421 54%, #060c11);
 }
 
 h1 {
@@ -28,6 +28,119 @@ h1 {
   }
 }
 
+.light-test:not([hidden]) {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: max(22px, 4vh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(640px, 92vw);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: #c5d6cd;
+  white-space: nowrap;
+  font: 13px/1.25 system-ui, sans-serif;
+}
+.light-test output {
+  display: inline-block;
+  min-width: 3ch;
+  margin-left: 5px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: #fbe5a8;
+}
+.light-test button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  color: #aac1ba;
+}
+.light-test .play {
+  width: 38px;
+  border-radius: 50%;
+  background: #142a29;
+  border: 1px solid #9fd2b84d;
+  color: #cbeed0;
+}
+.play svg { width: 19px; fill: currentColor; }
+.restore svg {
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+.light-test button:hover { color: #fffade; }
+.light-test :focus-visible { outline: 2px solid #f5d692; outline-offset: 2px; }
+.track { position: relative; flex: 1; min-width: 0; }
+#amount {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+  background: linear-gradient(to right, #bde7be var(--progress), #436362 var(--progress)) center / 100% 3px no-repeat;
+}
+#amount::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff2be;
+  box-shadow: 0 0 10px #fff09488, 0 0 0 4px #d9ffc51b;
+}
+#amount::-moz-range-thumb {
+  border: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff2be;
+  box-shadow: 0 0 10px #fff09488;
+}
+.marks {
+  position: absolute;
+  inset: 0 7px;
+  font-size: 10px;
+  color: #94aea5;
+  pointer-events: none;
+}
+.marks span {
+  position: absolute;
+  top: 26px;
+  transform: translateX(-50%);
+}
+.marks span::before {
+  content: "";
+  display: block;
+  width: 2px;
+  height: 5px;
+  margin: -4px auto 2px;
+  background: #b9d1ac66;
+}
+@media (max-width: 630px) {
+  .light-test { flex-wrap: wrap; gap: 0 12px; bottom: max(30px, 5vh); width: 84vw; }
+  .light-test .restore { margin-left: auto; }
+  .track { order: 2; flex-basis: 100%; }
+  .light-test:not([hidden]) ~ .explore-hint { bottom: 21%; }
+}
+@media (max-height: 670px) {
+  .light-test:not([hidden]) ~ .explore-hint { display: none; }
+}
+@media (max-height: 500px) {
+  .light-test { gap: 8px; bottom: 12px; flex-wrap: nowrap; width: min(580px, 95vw); }
+  .track { order: 0; flex-basis: 0; }
+  .light-test .play { width: 30px; height: 30px; }
+}
+@media (forced-colors: active) {
+  #amount { appearance: auto; }
+}
+
 h1 span {
   position: absolute;
   clip-path: inset(50%);
@@ -39,7 +152,7 @@ svg {
   width: 100%;
 }
 
-canvas, .season {
+canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -58,22 +171,13 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-.season:focus-visible {
-  outline: 1px solid #969890;
-  outline-offset: -6px;
-}
-
 @media (any-pointer: fine) and (forced-colors: none) {
-  .season[data-next="spring"] { cursor: url("cursors/sprout.svg") 3 3, pointer; }
-  .season[data-next="summer"] { cursor: url("cursors/sun.svg") 12 12, pointer; }
-  .season[data-next="autumn"] { cursor: url("cursors/maple.svg") 3 3, pointer; }
-  .season[data-next="winter"] { cursor: url("cursors/snowflake.svg") 12 12, pointer; }
   .flower { cursor: url("cursors/watering-can.svg") 3 24, pointer; }
   .firefly { cursor: url("cursors/net.svg") 10 10, pointer; }
 }
 
 .github {
-  --glow: #b8df94;
+  --glow: #c0e7df;
   position: absolute;
   top: max(12px, 2.5vh, env(safe-area-inset-top));
   right: max(12px, 2.5vw, env(safe-area-inset-right));
@@ -86,10 +190,6 @@ button {
   text-decoration: none;
   touch-action: manipulation;
 }
-
-[data-season="summer"] .github { --glow: #f3ef89; }
-[data-season="autumn"] .github { --glow: #ffbb6a; }
-[data-season="winter"] .github { --glow: #a6dfff; }
 
 .github img { opacity: .5; }
 
@@ -140,7 +240,7 @@ button {
   .github { width: auto; }
 }
 
-.season-hint {
+.explore-hint {
   position: absolute;
   left: 50%;
   bottom: 12%;
@@ -153,7 +253,7 @@ button {
   pointer-events: none;
 }
 
-.season-hint::before, .season-hint::after {
+.explore-hint::before, .explore-hint::after {
   content: "";
   position: absolute;
   top: 9px;
@@ -166,8 +266,8 @@ button {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .season-hint { animation: hint 6s infinite; }
-  .season-hint::after { animation: pulse 1.6s infinite; }
+  .explore-hint { animation: hint 6s infinite; }
+  .explore-hint::after { animation: pulse 1.6s infinite; }
 
   @keyframes hint {
     0%, 100% { opacity: 0; }

@@ -15,7 +15,7 @@ const support = [
   { name: '微信支付', code: 'support/wechat.png' }
 ]
 
-function createCollection() {
+function createCollection(localPreview) {
   const qr = document.querySelector('.qr')
   const image = qr.querySelector('img')
   let code = null, height, zoneKey
@@ -34,9 +34,9 @@ function createCollection() {
   const scope = controls.querySelector('.scope')
   const triggers = document.querySelectorAll('[data-group]')
   let group = null, list = null, savedOffset = 0, held = null
-  let width, baseline, owner, lastPaint = 0, pulseTime = 0
+  let width, baseline, owner, lastPaint = 0
   const insects = []
-  for (const [type, items] of Object.entries({ ...works, support })) {
+  function appendItems(type, items) {
     const [label, color] = types[type]
     // Blend warm distant lights into the category colour as they approach.
     const tints = Array.from({ length: 33 }, (_, step) => '#' +
@@ -52,12 +52,12 @@ function createCollection() {
       } else {
         link.type = 'button'
       }
-      link.className = 'firefly'
+      link.className = item.test ? 'firefly test-item' : 'firefly'
       link.style.setProperty('--color', color)
-      link.setAttribute('aria-label', label + ' · ' + item.name + (item.code ? '二维码' : '（在新标签页打开）'))
+      link.setAttribute('aria-label', label + ' · ' + item.name + (item.code ? '二维码' : item.url ? '（在新标签页打开）' : ''))
       const title = document.createElement('span')
       const name = document.createElement('strong')
-      name.textContent = item.name + (item.url ? ' ↗' : ' · 二维码')
+      name.textContent = item.name + (item.url ? ' ↗' : item.code ? ' · 二维码' : '')
       title.append(name)
       if (item.description?.trim()) {
         const note = document.createElement('small')
@@ -89,7 +89,7 @@ function createCollection() {
       })
       link.addEventListener('blur', e => {
         // A background tap moves focus before its click can dismiss the label.
-        if (held === bug && e.relatedTarget && e.relatedTarget !== button) hold(null)
+        if (held === bug && e.relatedTarget) hold(null)
       })
       link.addEventListener('click', e => {
         if (!group) discovered('lightsExplored')
@@ -98,12 +98,51 @@ function createCollection() {
           hold(bug)
         } else if (item.code) {
           openCode(bug)
+        } else if (item.test) {
+          hold(bug)
         }
       })
     }
   }
 
+  for (const [type, items] of Object.entries({ ...works, support })) appendItems(type, items)
+  const realCount = insects.length
   const flight = createFlight(insects)
+
+  function setTestCount(count) {
+    const limit = realCount + count
+    if (limit === insects.length) return
+    if (held && held.index >= limit) hold(null)
+    while (insects.length > limit) insects.pop().link.remove()
+
+    const first = insects.length
+    const categories = ['games', 'tools', 'games', 'experiments', 'other']
+    while (insects.length < limit) {
+      const i = insects.length - realCount
+      const type = categories[i % categories.length]
+      appendItems(type, [{
+        test: true,
+        name: types[type][0] + ' · 测试 ' + String(i + 1).padStart(3, '0'),
+        description: '仅用于测试萤火虫效果'
+      }])
+    }
+
+    // Add or remove only the changed lights, preserving the positions of the rest.
+    const added = insects.slice(first)
+    flight.sync(added)
+    scatter(added)
+    for (const b of added) {
+      b.row = -1
+      b.anchor = b.pos
+      b.link.hidden = true
+    }
+    if (panelZone) makeRoom(panelZone, added)
+    swarm.classList.toggle('dense', insects.length > 24)
+    if (group && !code) {
+      savedOffset = swarm.scrollTop
+      arrange()
+    }
+  }
 
   let zoom, zoomOrigin, afterZoom
 
@@ -305,6 +344,7 @@ function createCollection() {
       el.setAttribute('aria-controls', 'swarm')
     }
     const pool = insects.filter(b => group === 'all' ? b.type !== 'support' : b.type === group)
+    if (pool.length < 6) search.value = ''
     const query = search.value.trim().toLowerCase()
     const matches = pool.filter(b => b.name.toLowerCase().includes(query))
     const spacing = baseline < 320 ? 44 : 56
@@ -471,7 +511,7 @@ function createCollection() {
     if (e.key === 'Escape') {
       if (group) owner.focus()
       close()
-    } else if (list && e.target !== search && !e.altKey && !e.metaKey && !e.ctrlKey) {
+    } else if (list && !e.target.closest('.light-test') && e.target !== search && !e.altKey && !e.metaKey && !e.ctrlKey) {
       const distances = {
         ArrowDown: list.spacing, ArrowUp: -list.spacing,
         PageDown: swarm.clientHeight, PageUp: -swarm.clientHeight,
@@ -486,22 +526,21 @@ function createCollection() {
 
   // Seed the active lights in open pockets above the grass. The rest
   // still need an origin for when a search summons them from the dark.
-  function scatter() {
-    let state = 619
+  function scatter(added) {
+    let state = 619 + (added ? insects.length * 137 : 0)
     function sample() {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0
       return state / 4294967296
     }
-    const band = Math.min(height * .43, 235 * unit + 84)
-    const placed = []
-    for (const b of flight.order) {
-      const spread = placed.length < 60
+    const placed = added ? insects.slice(0, insects.length - added.length).map(b => b.pos) : []
+    for (const b of added || flight.order) {
+      const spread = placed.length < 180
       let best, bestScore = -1
       for (let i = 0; i < (spread ? 24 : 8); i++) {
         const x = 22 + sample() * (width - 44)
         const side = Math.abs(x - width / 2) > unit * 365 + 30
-        const floor = baseline + (side ? 40 : -62)
-        const y = Math.max(24, floor - band * (.04 + sample() * .92))
+        const floor = baseline + (side ? 56 * unit : -42)
+        const y = 22 + sample() * Math.max(0, floor - 22)
         if (x > width - 91 && y < 90) continue
         if (!spread) {
           best = { x, y }
@@ -517,7 +556,7 @@ function createCollection() {
           bestScore = score
         }
       }
-      const point = best || { x: 18 + sample() * (width - 36), y: height - 22 - sample() * height * .08 }
+      const point = best || { x: width / 2, y: 22 + sample() * Math.max(0, baseline - 64) }
       if (spread) placed.push(point)
       b.pos = point
     }
@@ -607,8 +646,8 @@ function createCollection() {
     }
   }
 
-  function makeRoom(zone) {
-    for (const b of insects) {
+  function makeRoom(zone, lights = insects) {
+    for (const b of lights) {
       const x = b.x ?? b.pos.x, y = b.y ?? b.pos.y
       // Reopening the same list must not add another push to the last one.
       if (!zoneKey || (!code && b.atRow)) b.anchor = { x, y }
@@ -788,8 +827,6 @@ function createCollection() {
     lastPaint = time
     const free = !group && !code
     const pointer = free && island.pointer
-    const seasonLight = .86 + .14 * weights[1] - .24 * winter
-    pulseTime += dt * (1 + .28 * weights[1] - .38 * winter)
     flight.advance(dt, free ? held : null, !free)
     if (list) sampleScroll(dt)
     const edgeRoom = list ? list.spacing * .2 : 0
@@ -830,16 +867,15 @@ function createCollection() {
       b.wake = mix(b.wake, attention, reduced.matches ? 1 : 1 - Math.exp(-dt * 7))
       const close = Math.max(b.dock, focus ? 1 : b.wake * b.presence)
       const depth = mix(b.depth, 1, close)
-      const clock = pulseTime * (.95 + .19 * sin(b.phase))
+      const clock = time * (.95 + .19 * sin(b.phase))
       const wave = .5 + .5 * sin(clock + b.phase + .36 * sin(clock * .43 + b.phase))
       const pulse = reduced.matches ? .72 : wave * wave
-      const ambient = (.23 + .77 * depth) * (.29 + .71 * pulse) * seasonLight
+      const ambient = (.23 + .77 * depth) * (.29 + .71 * pulse)
       let opacity = mix(ambient * b.presence * (1 - .74 * b.fade), .84 + .16 * pulse, close)
       // Keep the wordmark legible, even when a light crosses the letters.
       if (free && !focus && !b.landing) {
         const overWord = smooth((365 * unit + 32 - Math.abs(x - width / 2)) / 45)
         opacity *= 1 - .9 * overWord * smooth((y - baseline + 27) / 40)
-        opacity *= .25 + .75 * smooth((y / height - .08) / .32)
       }
       if (free) {
         const hidden = !focus && opacity < .095
@@ -881,5 +917,7 @@ function createCollection() {
     }
     ctx.restore()
   }
-  return { resize, close, beforeFrame, paint: paintLights }
+  const api = { resize, close, beforeFrame, paint: paintLights }
+  if (localPreview) api.setTestCount = setTestCount
+  return api
 }

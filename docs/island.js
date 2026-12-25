@@ -36,8 +36,64 @@ function drawing(c) {
 function createIsland() {
   const { shape, dot, glow } = drawing(ctx)
   const main = document.querySelector('main')
-  const stars = Array.from({ length: 70 }, () => [random(), random(), random()])
-  const crown = Array.from({ length: 180 }, () => [random(), random() * 2 * PI, random()])
+  // Sky details use CSS pixels, independent of the lettering's responsive scale.
+  const stars = Array.from({ length: 125 }, () => [random(), random(), random()])
+  let nextMeteor = 6, meteor = null
+
+  function shootingStar(w, h) {
+    if (reduced.matches) return
+    if (time >= nextMeteor) {
+      meteor = { x: w * (.55 + random() * .38), y: h * (.05 + random() * .13), start: time }
+      nextMeteor = time + 19 + random() * 29
+    }
+    if (!meteor) return
+    const t = (time - meteor.start) / 1.28
+    if (t >= 1) {
+      meteor = null
+      return
+    }
+    const length = Math.min(w * .42, h * .62, 360)
+    ctx.save()
+    ctx.translate(meteor.x - length * t, meteor.y + length * t * .43)
+    ctx.rotate(-.406)
+    ctx.globalAlpha = sin(PI * t) ** 2 * .88
+    const tail = ctx.createLinearGradient(0, 0, length * .48, 0)
+    tail.addColorStop(0, '#fffadf')
+    tail.addColorStop(.3, '#a6e7ff80')
+    tail.addColorStop(1, '#85ccff00')
+    ctx.fillStyle = tail
+    ctx.beginPath()
+    ctx.moveTo(0, -1)
+    ctx.lineTo(length * .48, 0)
+    ctx.lineTo(0, 1)
+    ctx.fill()
+    glow(0, 0, 10, '#acebff88')
+    dot(0, 0, 1.35, '#fffdea')
+    ctx.restore()
+  }
+
+  function sky(w, h) {
+    ctx.save()
+    ctx.translate(left, topY)
+    ctx.scale(1 / unit, 1 / unit)
+    const quiet = main.classList.contains('gathering') ? .24 : 1
+    const horizon = -topY * unit
+    for (let i = 0; i < 3; i++) {
+      ctx.save()
+      ctx.translate(w * (.21 + i * .28 + .06 * sin(.097 * time + i)), horizon - (54 + 58 * i) * unit)
+      ctx.scale(1, .26 + .04 * i)
+      glow(0, 0, w * .42, '#518e9020')
+      ctx.restore()
+    }
+    for (const [u, v, r] of stars) {
+      ctx.globalAlpha = quiet * (.18 + .65 * r) * (.6 + .27 * sin(.54 * time + u * 83))
+      dot(w * u, v * horizon, .26 + r * .78, '#d0e7ff')
+    }
+    ctx.globalAlpha = quiet
+    if (quiet === 1) shootingStar(w, h)
+    ctx.restore()
+  }
+
   let scale, pointer, beacon
   function entry(type, phase, delay) {
     const el = main.querySelector('[data-group="' + type + '"]')
@@ -114,39 +170,9 @@ function createIsland() {
     ctx.restore()
   }
 
-  function landscape(palette) {
+  function landscape() {
     feedback()
-    const width = right - left, height = bottomY - topY
-    ctx.save()
-    glow(365, -70, 380, '#29413921')
-    glow(355, topY * .68, 480, '#25395332')
-    for (const [u, v, r] of stars) {
-      ctx.globalAlpha = (.3 + .7 * r) * (.66 + .3 * sin(time * .55 + u * 75)) * .27
-      const x = left + u * width, y = topY + v * height * .56
-      dot(x, y, (.32 + r * .56) / unit, '#e1e9ed')
-    }
-    ctx.restore()
-
-    at(301, 0, 1, () => {
-      shape('M-7 0Q2 -21 -3 -55L-22 -79L-4 -65L-1 -96L5 -69L27 -87L6 -60L5 -48L46 -61L43 -57L6 -42Q3 -19 8 0', '#967050')
-      shape('M-4 0Q1 -26 0 -59L-14 -72M1 -51L3 -66L19 -79', null, '#bc9165', 2)
-      at(32, -55, 1, () => {
-        ctx.rotate(.11 * sin(time * 1.7))
-        shape('M-7 3V41H7V-1', null, '#c9b894', 1.2)
-        shape('M-11 39H11V43H-11Z', '#c88851')
-      })
-      for (const [r, a, shade] of crown) {
-        const x = cos(a) * Math.sqrt(r) * 49 + 2 * wind(301, shade)
-        const y = sin(a) * Math.sqrt(r) * 32 - 89 + 5 * sin(x * .16)
-        const size = (8 + 5 * shade) * (1 - winter * .83) * (.85 + .15 * growth)
-        const index = Math.max(0, Math.min(4, Math.floor(shade * 2 + (-y - 50) / 26)))
-        if (winter < .96) leaf(x, y, a + wind(x) * .4, size, palette[index])
-      }
-      if (snow) {
-        ctx.globalAlpha = snow
-        shape('M-21 -80L-3 -65M5 -69L26 -87M6 -49L45 -62', null, '#ddebf1', 3)
-      }
-    })
+    sky(canvas.clientWidth, canvas.clientHeight)
   }
 
   function toolbox() {
@@ -167,10 +193,6 @@ function createIsland() {
     shape('M-22 -18H-5M5 -18H22', null, '#9cddff', .7 + intensity)
     shape('M-4 -22H4V-14H-4Z', '#ffcf79', '#70482a')
     dot(0, -18, 1.5, '#633a25')
-    if (snow) {
-      ctx.globalAlpha = snow
-      shape('M-21 -31H21', null, '#effaff', 5)
-    }
     ctx.restore()
   }
 
@@ -193,15 +215,11 @@ function createIsland() {
     glow(0, -26, 8 + action * 7, '#ffb900aa')
     dot(0, -26, 1.55 + action, '#fffce1')
     if (action > .1) glow(23, -20, 9 * action, '#ffcb57cf')
-    if (snow) {
-      ctx.globalAlpha = snow
-      shape('M-21 -35Q-16 -37 -11 -35M10 -35Q17 -37 21 -35', null, '#effaff', 4)
-    }
   }
 
   function landmarks() {
-    at(148, -2 * snow, scale, toolbox)
-    at(420, 22 - 3 * snow, scale, gamepad)
+    at(148, 0, scale, toolbox)
+    at(420, 22, scale, gamepad)
   }
   return { resize, landscape, landmarks, support, get beacon() { return beacon }, get pointer() { return pointer } }
 }

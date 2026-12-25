@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#090a0b">
+    <meta name="theme-color" content="#070e16">
     <title>AR-Kermit</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
@@ -12,7 +12,7 @@
     <script defer src="island.js"></script>
     <script defer src="flight.js"></script>
     <script defer src="collection.js"></script>
-    <script defer src="seasons.js"></script>
+    <script defer src="night.js"></script>
   </head>
   <body>
     <main>
@@ -43,9 +43,20 @@
         </svg>
       </h1>
       <canvas aria-hidden="true"></canvas>
-      <button type="button" class="season" aria-label="切换到夏天" hidden>
-        <span class="season-hint" aria-hidden="true">轻点空白处，四季流转</span>
-      </button>
+      <section class="light-test" aria-label="测试萤火虫数量" hidden>
+        <button class="play" type="button" aria-label="自动增加测试萤火虫">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4L16 10 6 16Z"/></svg>
+        </button>
+        <div><label for="amount">测试萤火虫</label> <output for="amount" aria-live="off"></output></div>
+        <div class="track">
+          <input id="amount" type="range" min="0" max="160" step="1" value="0">
+          <div class="marks" aria-hidden="true"></div>
+        </div>
+        <button type="button" class="restore" title="移除测试萤火虫">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4V9H8M3.4 8A7 7 0 1 1 5 15"/></svg>还原
+        </button>
+      </section>
+      <span class="explore-hint" aria-hidden="true">轻点发光的物件，召集萤火虫</span>
       <a class="github" href="https://github.com/AR-Kermit" target="_blank" rel="noopener"
          aria-label="AR-Kermit 的 GitHub 主页（在新标签页打开）">
         <span>AR-Kermit ↗</span>

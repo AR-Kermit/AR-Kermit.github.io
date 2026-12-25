@@ -85,7 +85,7 @@
   .flower { margin-left: min(-17px, -5.5vw); }
 }
 
-.gathering .season-hint { visibility: hidden; }
+.gathering .explore-hint { visibility: hidden; }
 .gathering :is(.landmark, .flower):not(:focus-visible) span { opacity: 0; }
 .github, .landmark, .flower { z-index: 3; }
 .landmark:focus-visible { outline: 1px solid var(--tint); }

@@ -8,6 +8,7 @@ function createFlight(insects) {
 
   // The rotating order is independent of the catalogue and its search order.
   // Reserve the first foreground spot for the first published work on load.
+  const realCount = insects.length
   const order = insects.slice()
   for (let i = order.length - 1; i > 1; i--) {
     const j = 1 + Math.floor(random() * i)
@@ -15,27 +16,27 @@ function createFlight(insects) {
     order[i] = order[j]
     order[j] = swap
   }
-  let density, activity, nextChange
+  let density, nextChange, nextGather
   const active = []
 
   function populate(dt, held, browsing) {
-    const [spring, summer, autumn, frost] = weights
-    activity = .71 * spring + summer + .55 * autumn + .22 * frost
-    const limit = Math.min(order.length * (1 - .4 * frost), (40 * spring + 60 * summer + 29 * autumn + 8 * frost) * density)
-    const near = (5 * spring + 8 * summer + 4 * autumn + frost) * density
-    const middle = near + (11 * spring + 16 * summer + 8 * autumn + 2 * frost) * density
+    // In test mode every requested light participates, even above the usual cap.
+    const testing = insects.length > realCount
+    const limit = testing ? insects.length : Math.round(60 * density)
+    const near = Math.round(8 * density)
+    const middle = Math.round(24 * density)
     const still = reduced.matches
     if (order.length > 1 && !still && !browsing && time >= nextChange) {
       order.unshift(order.pop())
-      nextChange = time + (1.8 + random() * 1.1) / activity
+      nextChange = time + 1.8 + random() * 1.1
     }
 
     active.length = 0
     const step = still ? 1 : 1 - Math.exp(-dt * 2.6)
     for (let i = 0; i < order.length; i++) {
       const b = order[i]
-      const wanted = i < Math.round(limit) || b === held
-      const depth = i < Math.max(1, Math.round(near)) ? 1 : i < Math.round(middle) ? .5 : 0
+      const wanted = i < limit || b === held
+      const depth = i < near ? 1 : i < middle ? .5 : testing ? .14 : 0
       const k = b.presence === undefined ? 1 : step
       b.presence = mix(b.presence ?? 0, Number(wanted), k)
       b.depth = mix(b.depth, depth, k)
@@ -54,12 +55,27 @@ function createFlight(insects) {
     density = Math.max(.6, Math.min(1, Math.sqrt(w * h / 900000)))
     nextChange = time + 4
     nextLanding = time + 1.6
-    for (const b of insects) {
-      b.heading = random() * 2 * PI
-      b.presence = undefined
-      b.speed = density * (32 + 13 * random())
-      b.landing = null
-      b.rest = 0
+    nextGather = time + 16 + random() * 9
+    for (const b of insects) initialize(b)
+  }
+
+  function initialize(b) {
+    b.heading = random() * 2 * PI
+    b.presence = undefined
+    b.speed = density * (32 + 13 * random())
+    b.landing = null
+    b.rest = 0
+  }
+
+  function sync(added) {
+    // Rotation changes the drawing order; the catalogue indices stay stable.
+    for (let i = order.length - 1; i >= 0; i--) {
+      if (order[i].index >= insects.length) order.splice(i, 1)
+    }
+    for (const b of added) {
+      initialize(b)
+      b.presence = 0
+      order.push(b)
     }
   }
 
@@ -68,9 +84,9 @@ function createFlight(insects) {
   }
 
   function visit(held) {
-    nextLanding = time + (3.4 + random() * 3.2) / activity
+    nextLanding = time + 3.4 + random() * 3.2
     const sites = [twigs]
-    if (winter < .45 && snow < .15 && blades.length) sites.push(blades)
+    if (blades.length) sites.push(blades)
     const choices = sites[perchIndex++ % sites.length]
     const perch = choices[Math.floor(random() * choices.length)]
     const p = point(perch)
@@ -98,21 +114,41 @@ function createFlight(insects) {
       x: l.beacon.x + 23 * cos(l.elapsed * 3),
       y: l.beacon.y - 31 + 9 * sin(l.elapsed * 3)
     } : point(l.perch)
+    if (l.orbit !== undefined) {
+      const a = l.orbit + l.elapsed * .91
+      p.x += 30 * cos(a)
+      p.y += 17 * sin(a)
+    }
     const t = smooth(l.elapsed / l.duration)
     b.pos.x = mix(l.x, p.x, t)
     b.pos.y = mix(l.y, p.y, t) - Math.min(44, l.y * .42) * sin(PI * t)
-    b.rest = l.beacon ? 0 : smooth((t - .8) * 5)
-    if (l.elapsed > l.duration + l.stay || winter > .6 && l.perch?.height) {
+    b.rest = l.beacon || l.orbit !== undefined ? 0 : smooth((t - .8) * 5)
+    if (l.elapsed > l.duration + l.stay) {
       b.landing = null
       b.heading = -PI / 2 + random() * 1.8 - .9
     }
+  }
+
+  // Occasionally two or three nearby lights circle the same moving twig.
+  function gather(held) {
+    nextGather = time + 31 + random() * 28
+    const perch = twigs[Math.floor(random() * twigs.length)]
+    const p = point(perch)
+    const distance = b => Math.hypot(b.pos.x - p.x, b.pos.y - p.y)
+    const visitors = active.filter(b => b !== held && !b.landing && b.depth > .28 && distance(b) < 420)
+      .sort((a, b) => distance(a) - distance(b)).slice(0, 3)
+    if (visitors.length < 2) return
+    visitors.forEach((b, i) => {
+      b.landing = { perch, ...b.pos, orbit: i * 2 * PI / visitors.length, elapsed: 0, duration: 3.4, stay: 4 + random() }
+    })
+    nextLanding = time + 8
   }
 
   function advance(dt, held, browsing) {
     populate(dt, held, browsing)
     if (browsing || !dt || reduced.matches) return
     const beacon = island.beacon
-    if (beacon && (winter < .7 || beacon.near > .62) && beacon !== previousBeacon && !active.some(b => b.landing?.beacon === beacon)) {
+    if (beacon && beacon !== previousBeacon && !active.some(b => b.landing?.beacon === beacon)) {
       let visitor, distance = Infinity
       for (const b of active) {
         if (b === held || b.landing || b.type !== beacon.type) continue
@@ -128,11 +164,12 @@ function createFlight(insects) {
       }
     }
     previousBeacon = beacon
-    if (time >= nextLanding && winter < .8) visit(held)
+    if (time >= nextGather) gather(held)
+    if (time >= nextLanding) visit(held)
 
     // Short-range separation spreads lights out without pulling them back
     // toward their starting positions. Paused lights stay easy to select.
-    const repulsion = 54 * activity * Math.min(1, gap / 100)
+    const repulsion = 54 * Math.min(1, gap / 100)
     for (const b of active) b.pushX = b.pushY = 0
     for (let i = 0; i < active.length; i++) {
       const a = active[i]
@@ -153,7 +190,7 @@ function createFlight(insects) {
     // Steer into the scene before reaching an edge.
     const margin = Math.min(52, width * .08)
     const groundY = -topY * unit
-    const band = Math.min(height * .42, 240 * unit + 88)
+    const bottom = Math.min(height, groundY + 94 * unit)
     const avoid = (v, limit) => clamp(1 - v / margin) - clamp(1 - (limit - v) / margin)
     for (const b of active) {
       if (b === held) continue
@@ -165,22 +202,20 @@ function createFlight(insects) {
       const p = b.pos
       const turn = time * (.74 + b.depth * .46) + b.phase
       b.heading += dt * (.61 * sin(turn) + .47 * sin(turn * 2.74 + b.phase))
-      const speed = b.speed * activity * (.23 + .77 * b.depth) * (1 + .23 * sin(1.8 * turn) + b.rest)
+      const speed = b.speed * (.23 + .77 * b.depth) * (1 + .23 * sin(1.8 * turn) + b.rest)
       let vx = cos(b.heading), vy = sin(b.heading)
-      // Keep the open sky quiet. A broad, soft band leaves room for
-      // excursions while turning the flight back toward the canopies.
-      const edge = Math.abs(p.x - width / 2) / width
-      const high = groundY - band * (1.08 - .4 * b.depth)
-      const low = groundY - 44 + smooth((edge - .25) * 7) * 95
-      vy += dt * (1.65 * clamp((high - p.y) / 72) - 2.3 * clamp((p.y - low) / 48))
+      // Use the full sky, leaving the space below the wordmark clear.
+      const side = smooth((Math.abs(p.x - width / 2) - 365 * unit) / 46)
+      const low = groundY - 36 + side * (36 + 40 * unit)
+      vy -= dt * 2.3 * clamp((p.y - low) / 48)
       vx += dt * 6 * avoid(p.x, width)
-      vy += dt * 6 * avoid(p.y, height)
+      vy += dt * 6 * avoid(p.y, bottom)
       if (p.x < 16 && vx < 0 || p.x > width - 16 && vx > 0) vx = -vx
-      if (p.y < 20 && vy < 0 || p.y > height - 20 && vy > 0) vy = -vy
+      if (p.y < 20 && vy < 0 || p.y > bottom - 20 && vy > 0) vy = -vy
       b.heading = Math.atan2(vy, vx)
-      p.x = Math.max(14, Math.min(width - 14, p.x + (cos(b.heading) * speed + b.pushX) * dt))
-      p.y = Math.max(18, Math.min(height - 18, p.y + (sin(b.heading) * speed + b.pushY) * dt))
+      p.x = Math.max(14, Math.min(width - 14, p.x + (cos(b.heading) * speed + b.pushX + 16 * gust((p.x / unit) + left)) * dt))
+      p.y = Math.max(18, Math.min(bottom - 18, p.y + (sin(b.heading) * speed + b.pushY) * dt))
     }
   }
-  return { reset, advance, order }
+  return { reset, advance, order, sync }
 }
