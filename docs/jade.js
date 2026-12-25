@@ -89,5 +89,5 @@ function createJade() {
     }
     ctx.restore()
   }
-  return { draw }
+  return { draw, face }
 }

@@ -935,8 +935,9 @@ function createCollection(localPreview) {
       ctx.restore()
     }
     ctx.restore()
+    return sprites
   }
-  const api = { resize, close, beforeFrame, updateLights, paint: paintLights }
+  const api = { resize, close, beforeFrame, updateLights, paint: paintLights, sprites }
   if (localPreview) api.setTestCount = setTestCount
   return api
 }

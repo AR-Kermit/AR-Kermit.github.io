@@ -83,7 +83,7 @@ for (const edge of ledges) {
     grass.push({
       x, y: ground(x, edge) + 1.2, phase: random() * .65,
       height: (5 + 24 * random() ** 2) * patch * (edge === hyphenEdge ? .55 : 1),
-      bend: 0, velocity: 0, load: 0,
+      bend: 0, velocity: 0, load: 0, dew: 0,
       lean: random() - .5, shade: Math.floor(random() * 5), bud: random()
     })
   }
@@ -96,7 +96,7 @@ function updateGrass(dt) {
     const sway = wind(g.x, g.phase)
     const direction = g.lean < 0 ? -1 : 1
     const pressure = air.x*.81 + air.y*direction*.48
-    const goal = pressure * (.56 + h/78) + direction*.51*g.load
+    const goal = pressure * (.56 + h/78) + direction*(.51*g.load + g.dew)
     const bend = flex(g, goal, 16 + 7*g.phase + 52/h, dt)
     const tilt = Math.max(-1.42, Math.min(1.42, g.lean + sway*.36 + bend))
     g.px = g.x + h*sin(tilt)
@@ -191,11 +191,13 @@ const falling = new Map()
 let nextShake = 0
 function drawLeaves(dt) {
   for (const l of leaves) {
-    if (falling.has(l)) continue
     const b = l.tip
     const a = l.a + wind(b.px, l.phase * .1) * .34 + .09 * sin(time * 3 + l.phase) + b.bend * 2
     const x = b.px + cos(a) * l.offset
     const y = b.py + sin(a) * l.offset
+    l.px = x + cos(a)*l.length
+    l.py = y + sin(a)*l.length
+    if (falling.has(l)) continue
     const shaken = breeze.fastStroke && time >= nextShake && b.pressure > .65
     const loose = time >= nextDrop && b.y > 130
     if (!reduced.matches && b.level === 4 && falling.size < 4 &&
@@ -220,9 +222,11 @@ function drawLeaves(dt) {
     f.y += f.vy*dt
     f.a += dt*(2 + 3*air.x)
     if (f.y < topY+5) { f.y = topY+5; f.vy = Math.max(0, f.vy) }
-    const faded = smooth((f.y + 12) / 42)
-    if (faded === 1 || f.x < left-24 || f.x > right+24) falling.delete(l)
-    else leaf(f.x, f.y, f.a, l.length*(1-faded)*(.74+.26*cos(t*5)), '#abc46d')
+    if (f.y >= 88) {
+      lake.hit((f.x-left)*unit, lake.line+6, .62)
+      falling.delete(l)
+    } else if (f.x < left-24 || f.x > right+24) falling.delete(l)
+    else leaf(f.x, f.y, f.a, l.length*(.74+.26*cos(t*5)), '#abc46d')
   }
 }
 
@@ -230,8 +234,11 @@ const breeze = createBreeze()
 const jade = createJade()
 const flower = createFlower((hyphenEdge[0] + hyphenEdge[1]) / 2, hyphenEdge[2])
 const island = createIsland()
+const lake = createLake()
+const dew = createDew(lake)
 const localPreview = location.protocol === 'file:' ||
   ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+const shower = createShower(lake, dew)
 const collection = createCollection(localPreview)
 const lightTest = localPreview ? createLightTest() : null
 if (!localPreview) document.querySelector('.light-test').remove()
@@ -295,6 +302,8 @@ function paint(dt = 0) {
   ctx.clearRect(left, topY, right - left, bottomY - topY)
   breeze.advance(dt)
   island.landscape()
+  shower.advance(dt)
+  shower.draw(0, collection.sprites)
   drawBranches(dt)
   drawLeaves(dt)
   updateGrass(dt)
@@ -304,7 +313,12 @@ function paint(dt = 0) {
   drawGrass()
   flower.draw(island.support)
   island.landmarks()
-  collection.paint()
+  shower.runoff.draw(lights)
+  dew.update(dt, lights)
+  shower.draw(1, collection.sprites)
+  const fireflies = collection.paint()
+  lake.reflect(dt, fireflies)
+  shower.draw(2, fireflies)
 }
 
 function resize() {
@@ -319,6 +333,9 @@ function resize() {
   canvas.height = Math.round(canvas.clientHeight * ratio)
   ctx.setTransform(unit * ratio, 0, 0, unit * ratio, box.left * ratio, box.top * ratio)
   breeze.reset()
+  lake.resize()
+  shower.reset()
+  dew.reset()
   flower.resize()
   island.resize()
   collection.resize()
@@ -326,13 +343,17 @@ function resize() {
 }
 
 function tick(now) {
-  const dt = Math.min(.08, (now - last) / 1000)
+  const dt = Math.max(0, Math.min(.08, (now - last) / 1000))
   if (reduced.matches) {
-    if (lightTest?.playing) {
-      last = now
-      lightTest.advance(dt)
-      if (lightTest.playing) frame = requestAnimationFrame(tick)
+    // A queued frame can observe the new preference before the change event.
+    // Reset rain, droplets and waves before drawing the final still frame.
+    if (!lightTest?.playing) {
+      start()
+      return
     }
+    last = now
+    lightTest.advance(dt)
+    if (lightTest.playing) frame = requestAnimationFrame(tick)
     return
   }
   frame = requestAnimationFrame(tick)
@@ -346,9 +367,11 @@ function tick(now) {
 
 function start() {
   cancelAnimationFrame(frame)
+  shower.reset()
   last = performance.now()
   if (reduced.matches) {
     falling.clear()
+    dew.reset()
     paint()
   }
   if (!reduced.matches || lightTest?.playing) frame = requestAnimationFrame(tick)
@@ -359,6 +382,7 @@ const tips = new Map([
   ['propsExplored', '轻点发光的物件，召集萤火虫'],
   ['lightsExplored', '捕捉萤火虫，发现我的作品']
 ])
+if (!reduced.matches) tips.set('rainExplored', '长按并拖动，洒下细雨')
 let currentTip
 function nextTip() {
   if (!tips.size) return hint.remove()
@@ -379,7 +403,9 @@ hint.addEventListener('animationiteration', e => {
   if (e.animationName === 'hint') nextTip()
 })
 
-canvas.addEventListener('click', () => collection.close())
+canvas.addEventListener('click', e => {
+  if (!collection.close()) lake.hit(e.clientX, e.clientY, 2.3)
+})
 window.addEventListener('resize', resize)
 reduced.addEventListener('change', start)
 resize()

@@ -2,9 +2,18 @@
 // rooted in the grass as the viewport changes.
 function createFlower(rootX, rootY) {
   const trigger = document.querySelector('.flower')
-  let watered = -Infinity
+  let watered = -Infinity, moisture = 0, nod = 0, pollinated = -Infinity
   const { dot, glow } = drawing(ctx)
   const flower = { x: rootX, y: rootY - 39, visit: 0, resize: positionTrigger, draw }
+
+  flower.catchRain = (amount = 1) => {
+    nod = Math.min(1, nod + .36)
+    moisture = Math.min(18, moisture + amount)
+    if (moisture >= 18 && time - pollinated > 3) {
+      moisture = 0
+      pollinated = time
+    }
+  }
 
   function positionTrigger() {
     // Keep the hit area still while the flower bends toward the pointer.
@@ -21,13 +30,19 @@ function createFlower(rootX, rootY) {
   return flower
 
   function draw({ action, intensity, lean, idle, idleStart }) {
-    const age = time - watered
+    const age = time - Math.max(watered, pollinated)
+    const sinceClick = time - watered
     const bloom = reduced.matches ? 0 : smooth(age / .9) * (1 - smooth((age - 4) / 2))
-    flower.visit = reduced.matches ? 0 : smooth(age / 1.8) * (1 - smooth((age - 3.4) / 2))
+    flower.visit = reduced.matches ? 0 : smooth(sinceClick / 1.8) * (1 - smooth((sinceClick - 3.4) / 2))
     const attention = reduced.matches ? 0 : action
     const scale = Math.max(.62, unit)
     const sway = wind(rootX) * 5 + attention * lean * 7
-    const height = 39 + 5 * bloom + 2 * attention
+    if (reduced.matches) nod = moisture = 0
+    else {
+      nod *= .78
+      moisture = Math.max(0, moisture - .025)
+    }
+    const height = 39 + 5 * bloom + 2 * attention - 4 * nod
     flower.x = rootX + sway * scale / unit
     flower.y = rootY - height * scale / unit
 
@@ -46,6 +61,13 @@ function createFlower(rootX, rootY) {
     ctx.save()
     ctx.globalAlpha = Math.min(1, intensity)
     glow(0, 0, 33 + 14 * intensity, '#ff8db1b0')
+    const sinceRain = time - pollinated
+    if (!reduced.matches && sinceRain < 2) {
+      ctx.globalAlpha = sin(PI*sinceRain/2)
+      for (let i=0; i<8; i++) {
+        dot(16*sin(i*3.9+sinceRain), -7-sinceRain*(10+i*2), 1.2, '#ffe994')
+      }
+    }
     if (idle) {
       const t = (time - idleStart) / 1.65
       ctx.globalAlpha = idle

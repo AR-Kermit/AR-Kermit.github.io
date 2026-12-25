@@ -176,6 +176,14 @@ function createIsland() {
     sky(canvas.clientWidth, canvas.clientHeight)
   }
 
+  // Visible outlines and rain collision geometry share the same paths.
+  const lid = 'M-24 -19V-27L-20 -31H20L24 -27V-19Z'
+  const shell = 'M-27 -21Q-26 -33 -17 -33H17Q26 -33 27 -21L31 -6Q32 1 26 1Q21 2 14 -9H-14Q-21 2 -26 1Q-32 1 -31 -6Z'
+  const lidPath = new Path2D(lid)
+  const shellPath = new Path2D(shell)
+  const boxPath = new Path2D('M-23 -22H23V-1H-23Z')
+  const surfaces = { tools: new Path2D(), games: new Path2D() }
+
   function toolbox() {
     const { action, intensity } = tools
     aura(0, -19, 52, '#77ceff9e', intensity)
@@ -188,7 +196,7 @@ function createIsland() {
     ctx.translate(0, -action * 7)
     aura(0, -16, 23, '#8cdeffea', intensity)
     shape('M-9 -30V-38Q-9 -40 -6 -40H6Q9 -40 9 -38V-30', null, '#edb97b', 3)
-    shape('M-24 -19V-27L-20 -31H20L24 -27V-19Z', '#dd7244', '#6e392a', 1.6)
+    shape(lid, '#dd7244', '#6e392a', 1.6)
     shape('M-23 -27L-20 -31H20L23 -27Z', '#ffa568')
     shape('M-16 -31V-20M16 -31V-20', null, '#7c3b25', 3)
     shape('M-22 -18H-5M5 -18H22', null, '#9cddff', .7 + intensity)
@@ -197,14 +205,18 @@ function createIsland() {
     ctx.restore()
   }
 
+  function gamepadAngle() {
+    return .1 * games.idle * sin(7 * time) + games.lean * games.action * .06
+  }
+
   function gamepad() {
-    const { action, idle, intensity } = games
+    const { action, intensity } = games
     aura(0, -21, 53, '#ffcc458c', intensity)
     ctx.translate(0, -action * 6)
-    ctx.rotate(.1 * idle * sin(7 * time) + games.lean * action * .06)
+    ctx.rotate(gamepadAngle())
     // Shoulder buttons, grips, and the warm ivory faceplate.
     shape('M-23 -29Q-23 -36 -17 -36H-10L-8 -29M23 -29Q23 -36 17 -36H10L8 -29', '#93704e', '#483e35', 1.7)
-    shape('M-27 -21Q-26 -33 -17 -33H17Q26 -33 27 -21L31 -6Q32 1 26 1Q21 2 14 -9H-14Q-21 2 -26 1Q-32 1 -31 -6Z', '#ac8858', '#39342d', 2)
+    shape(shell, '#ac8858', '#39342d', 2)
     shape('M-26 -21Q-24 -32 -17 -32H17Q24 -32 26 -21L30 -6Q30 0 25 -3L15 -13H-15L-25 -3Q-30 0 -30 -6Z', '#f4e5be')
     shape('M-24 -25Q-22 -31 -16 -31H16Q22 -31 24 -25', null, '#fff9df', 2)
     shape('M-23 -21H-10M-16.5 -27.5V-14.5', null, '#363941', 4)
@@ -221,6 +233,13 @@ function createIsland() {
   function landmarks() {
     at(148, 0, scale, toolbox)
     at(420, 22, scale, gamepad)
+    const box = new DOMMatrix().translate(148,0).scale(scale)
+    surfaces.tools = new Path2D()
+    surfaces.tools.addPath(boxPath, box)
+    surfaces.tools.addPath(lidPath, box.translate(0,-tools.action*7))
+    surfaces.games = new Path2D()
+    surfaces.games.addPath(shellPath, new DOMMatrix().translate(420,22).scale(scale)
+      .translate(0,-games.action*6).rotate(gamepadAngle()*180/PI))
   }
-  return { resize, landscape, landmarks, tools, games, support, get beacon() { return beacon } }
+  return { resize, landscape, landmarks, tools, games, support, surfaces, get beacon() { return beacon } }
 }
