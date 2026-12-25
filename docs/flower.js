@@ -2,9 +2,8 @@
 // rooted in the grass through resizes and interrupted season changes.
 function createFlower(rootX, rootY) {
   const trigger = document.querySelector('.flower')
-  const dialog = document.querySelector('dialog')
-  const codes = dialog.querySelectorAll('.codes button')
-  let watered = -Infinity, thanked = -Infinity, lean = 0, attention = 0
+  let watered = -Infinity
+  const { dot, glow } = drawing(ctx)
   const flower = { x: rootX, y: rootY - 39, visit: 0, resize: positionTrigger, draw }
 
   function positionTrigger() {
@@ -15,51 +14,18 @@ function createFlower(rootX, rootY) {
     trigger.style.setProperty('--guide', Math.max(17, (rootY + 30) * unit - stem - 15) + 'px')
   }
 
-  function zoom(selected) {
-    for (const code of codes) {
-      code.hidden = !!selected && code !== selected
-      code.setAttribute('aria-pressed', code === selected)
-      code.setAttribute('aria-label', (code === selected ? '缩小' : '放大') + code.querySelector('img').alt)
-    }
-  }
-  for (const code of codes) {
-    code.addEventListener('click', () => zoom(code.getAttribute('aria-pressed') === 'true' ? null : code))
-  }
-
-  trigger.addEventListener('pointermove', e => {
-    const box = trigger.getBoundingClientRect()
-    lean = (e.clientX - box.left) / box.width * 2 - 1
-  })
   trigger.addEventListener('click', () => {
-    hide()
-    for (const img of dialog.querySelectorAll('img[data-src]')) {
-      img.src = img.dataset.src
-      img.removeAttribute('data-src')
-    }
-    watered = time
-    dialog.showModal()
-  })
-  dialog.addEventListener('click', e => {
-    if (e.target !== dialog) return
-    const box = dialog.getBoundingClientRect()
-    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) {
-      dialog.close()
-    }
-  })
-  dialog.addEventListener('close', () => {
-    zoom(null)
-    thanked = time
+    if (trigger.getAttribute('aria-pressed') !== 'true') watered = time
   })
   trigger.hidden = false
   return flower
 
-  function draw() {
+  function draw({ action, intensity, lean, idle, idleStart }) {
     const [spring, summer, autumn, frost] = weights
-    const age = time - thanked
+    const age = time - watered
     const bloom = reduced.matches ? 0 : smooth(age / .9) * (1 - smooth((age - 4) / 2))
     flower.visit = reduced.matches ? 0 : smooth(age / 1.8) * (1 - smooth((age - 3.4) / 2))
-    const interested = !dialog.open && trigger.matches(':hover, :focus-visible')
-    attention = reduced.matches ? 0 : mix(attention, Number(interested), .18)
+    const attention = reduced.matches ? 0 : action
     const scale = Math.max(.62, unit)
     const sway = wind(rootX) * 5 + attention * lean * 7
     const height = 39 + 5 * bloom + 2 * attention
@@ -78,6 +44,17 @@ function createFlower(rootX, rootY) {
       leaf(-5, -3, -2.6, 16 * bloom, '#96b96c')
     }
     ctx.translate(sway, -height)
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, intensity)
+    glow(0, 0, 33 + 14 * intensity, '#ff8db1b0')
+    if (idle) {
+      const t = (time - idleStart) / 1.65
+      ctx.globalAlpha = idle
+      for (let i = -1; i <= 1; i++) {
+        dot(i * (6 + 15 * t) + sin(t * 7 + i) * 4, -9 - t * (32 - 10 * i), 1.45, '#ffd2dc')
+      }
+    }
+    ctx.restore()
     ctx.rotate(sway * .035)
     ctx.scale(1 + bloom * .25 + attention * .14, 1 + bloom * .25 + attention * .14)
 

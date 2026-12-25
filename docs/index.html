@@ -7,7 +7,11 @@
     <title>AR-Kermit</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="island.css">
     <script defer src="flower.js"></script>
+    <script defer src="island.js"></script>
+    <script defer src="flight.js"></script>
+    <script defer src="collection.js"></script>
     <script defer src="seasons.js"></script>
   </head>
   <body>
@@ -47,34 +51,23 @@
         <span>AR-Kermit ↗</span>
         <img src="github.svg" width="24" height="24" alt="">
       </a>
-      <a class="project" href="https://github.com/AR-Kermit/Jetbrains-UEToolkit" target="_blank" rel="noopener"
-         aria-label="开源项目 UE Toolkit（在新标签页打开 GitHub）">
-        <span>UE Toolkit ↗</span>
-      </a>
-      <button type="button" class="flower" aria-label="给小花浇点水，打开赞助方式" aria-haspopup="dialog" hidden>
+      <noscript><a class="project" href="https://github.com/AR-Kermit/Jetbrains-UEToolkit">UE Toolkit ↗</a></noscript>
+      <button class="landmark tools" type="button" data-group="tools" hidden><span>开源项目</span></button>
+      <button class="landmark gamepad" type="button" data-group="games" hidden><span>小游戏</span></button>
+      <section class="collection" aria-label="作品和赞助方式">
+        <div class="controls" hidden>
+          <input type="search" placeholder="按名称查找" aria-label="按名称查找" hidden>
+          <span role="status"></span>
+          <button type="button" class="scope" aria-controls="swarm" hidden>全部作品</button>
+        </div>
+        <div id="swarm" role="region" aria-label="萤火虫列表"></div>
+      </section>
+      <button type="button" class="flower" aria-label="给小花浇点水，查看赞助方式" data-group="support" hidden>
         <span>给小花浇点水 ♡</span>
       </button>
-      <dialog aria-labelledby="support-title">
-        <form method="dialog">
-          <button class="close" aria-label="关闭赞助窗口" autofocus>×</button>
-        </form>
-        <h2 id="support-title">给小花浇点水</h2>
-        <p>感谢你让这里继续生长</p>
-        <div class="support-links">
-          <a href="https://ifdian.net/a/ar_kermit" target="_blank" rel="noopener">爱发电 ↗</a>
-          <a href="https://liberapay.com/AR_Kermit/donate" target="_blank" rel="noopener">Liberapay ↗</a>
-        </div>
-        <div class="codes">
-          <button type="button" aria-pressed="false" aria-label="放大支付宝赞助码">
-            <img data-src="support/alipay.png" alt="支付宝赞助二维码">
-            支付宝
-          </button>
-          <button type="button" aria-pressed="false" aria-label="放大微信支付赞助码">
-            <img data-src="support/wechat.png" alt="微信支付赞助二维码">
-            微信支付
-          </button>
-        </div>
-      </dialog>
+      <button class="qr" type="button" aria-label="收起二维码" hidden>
+        <img alt="">
+      </button>
     </main>
   </body>
 </html>
