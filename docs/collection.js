@@ -822,7 +822,15 @@ function createCollection(localPreview) {
     setLabel(b, 0)
   }
 
-  function paintLights() {
+  // Prepare the lights and sprites together so their reflections stay in sync.
+  const sprites = []
+  function updateLights() {
+    sprites.length = 0
+    const lights = [
+      { x: 148, y: -5, r: 55, color: '#78dafa', power: .76 * island.tools.intensity },
+      { x: 420, y: 17, r: 55, color: '#ffd070', power: .73 * island.games.intensity },
+      { x: 247, y: 31, r: 42, color: '#ffa2c9', power: .63 * island.support.intensity }
+    ]
     const dt = Math.min(.08, time - lastPaint)
     lastPaint = time
     const free = !group && !code
@@ -830,9 +838,6 @@ function createCollection(localPreview) {
     flight.advance(dt, free ? held : null, !free)
     if (list) sampleScroll(dt)
     const edgeRoom = list ? list.spacing * .2 : 0
-    ctx.save()
-    ctx.translate(left, topY)
-    ctx.scale(1 / unit, 1 / unit)
     for (const b of insects) {
       const listed = b.row >= 0
       const row = listed ? b.row - list.offset / list.spacing : -1
@@ -871,7 +876,8 @@ function createCollection(localPreview) {
       const wave = .5 + .5 * sin(clock + b.phase + .36 * sin(clock * .43 + b.phase))
       const pulse = reduced.matches ? .72 : wave * wave
       const ambient = (.23 + .77 * depth) * (.29 + .71 * pulse)
-      let opacity = mix(ambient * b.presence * (1 - .74 * b.fade), .84 + .16 * pulse, close)
+      const emission = mix(ambient * b.presence * (1 - .74 * b.fade), .84 + .16 * pulse, close)
+      let opacity = emission
       // Keep the wordmark legible, even when a light crosses the letters.
       if (free && !focus && !b.landing) {
         const overWord = smooth((365 * unit + 32 - Math.abs(x - width / 2)) / 45)
@@ -886,9 +892,25 @@ function createCollection(localPreview) {
           link.style.setProperty('--room', (Math.max(x, width - x) - 12) + 'px')
         }
       }
-      if (opacity < .015) continue
+      if (emission < .015) continue
       const color = b.tints[Math.round(depth * 32)]
       const size = (.32 + .64 * depth) * (1 - .22 * b.fade) * (b === held ? 1.18 : 1)
+      const radius = (36 + 54 * size) / Math.max(.65, unit)
+      if (Math.abs(y - baseline - 42 * unit) < (42 + radius) * unit) {
+        lights.push({ x: x / unit + left, y: y / unit + topY, r: radius,
+          color, power: emission * size * (.64 + .32 * pulse) })
+      }
+      if (opacity >= .015) sprites.push({ x, y, size, color, opacity, pulse, depth,
+        phase: b.phase, settled: free ? b.rest : 0 })
+    }
+    return lights
+  }
+
+  function paintLights() {
+    ctx.save()
+    ctx.translate(left, topY)
+    ctx.scale(1 / unit, 1 / unit)
+    for (const { x, y, size, color, opacity, pulse, depth, phase, settled } of sprites) {
       ctx.save()
       ctx.translate(x, y)
       ctx.scale(size, size)
@@ -902,8 +924,7 @@ function createCollection(localPreview) {
       ctx.fillStyle = halo
       ctx.fillRect(-r, -r, 2 * r, 2 * r)
       if (depth > .62) {
-        const settled = free ? b.rest : 0
-        const flutter = .37 * sin(time * 28 + b.phase) * (1 - settled)
+        const flutter = .37 * sin(time * 28 + phase) * (1 - settled)
         ctx.globalAlpha = opacity * smooth((depth - .62) / .38)
         leaf(0, -1, -2.47 + flutter + settled * .7, 8 - settled * 3, color + 'bd')
         leaf(0, -1, -1.05 - flutter - settled * .4, 7 - settled * 3, '#f0ffffbb')
@@ -917,7 +938,7 @@ function createCollection(localPreview) {
     }
     ctx.restore()
   }
-  const api = { resize, close, beforeFrame, paint: paintLights }
+  const api = { resize, close, beforeFrame, updateLights, paint: paintLights }
   if (localPreview) api.setTestCount = setTestCount
   return api
 }

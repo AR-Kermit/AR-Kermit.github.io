@@ -221,5 +221,5 @@ function createIsland() {
     at(148, 0, scale, toolbox)
     at(420, 22, scale, gamepad)
   }
-  return { resize, landscape, landmarks, support, get beacon() { return beacon }, get pointer() { return pointer } }
+  return { resize, landscape, landmarks, tools, games, support, get beacon() { return beacon }, get pointer() { return pointer } }
 }

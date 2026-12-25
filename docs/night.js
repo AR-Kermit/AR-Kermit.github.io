@@ -196,6 +196,7 @@ function drawLeaves() {
   else leaf(x, y, f.a + t * 2, size * (.76 + .24 * cos(t * 5)), '#abc46d')
 }
 
+const jade = createJade()
 const flower = createFlower((hyphenEdge[0] + hyphenEdge[1]) / 2, hyphenEdge[2])
 const island = createIsland()
 const localPreview = location.protocol === 'file:' ||
@@ -264,6 +265,7 @@ function paint() {
   island.landscape()
   drawBranches()
   drawLeaves()
+  jade.draw(collection.updateLights())
   drawGrass()
   flower.draw(island.support)
   island.landmarks()
@@ -345,4 +347,6 @@ canvas.addEventListener('click', () => collection.close())
 window.addEventListener('resize', resize)
 reduced.addEventListener('change', start)
 resize()
+// Keep the original SVG as the no-script and high-contrast fallback.
+word.querySelector('svg').style.visibility = 'hidden'
 start()
