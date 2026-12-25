@@ -119,6 +119,7 @@ function createIsland() {
   }
 
   function track(e) {
+    breeze.track(e)
     pointer = e.type === 'pointermove' && e.pointerType !== 'touch' ? { x: e.clientX, y: e.clientY } : null
     if (reduced.matches) paint()
   }
@@ -150,7 +151,7 @@ function createIsland() {
       const muted = busy && !selected
       s.action = selected ? 1 : Math.max(s.near, .67 * s.idle) * (muted ? .45 : 1)
       s.intensity = (muted ? .12 : .31 + pulse * .27) + s.action * .56
-      if (!busy && (s.near > .62 || s.idle > .28) && (!beacon || s.near > beacon.near)) beacon = s
+      if (!busy && s.idle > .28) beacon = s
     }
   }
 
@@ -221,5 +222,5 @@ function createIsland() {
     at(148, 0, scale, toolbox)
     at(420, 22, scale, gamepad)
   }
-  return { resize, landscape, landmarks, tools, games, support, get beacon() { return beacon }, get pointer() { return pointer } }
+  return { resize, landscape, landmarks, tools, games, support, get beacon() { return beacon } }
 }

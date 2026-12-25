@@ -83,25 +83,35 @@ for (const edge of ledges) {
     grass.push({
       x, y: ground(x, edge) + 1.2, phase: random() * .65,
       height: (5 + 24 * random() ** 2) * patch * (edge === hyphenEdge ? .55 : 1),
+      bend: 0, velocity: 0, load: 0,
       lean: random() - .5, shade: Math.floor(random() * 5), bud: random()
     })
   }
 }
 
-function drawGrass() {
+function updateGrass(dt) {
   for (const g of grass) {
     const h = g.height * 1.13 * (unit < .65 ? 1.16 : 1)
+    const air = breeze.local(g.x, g.y - h*.7)
     const sway = wind(g.x, g.phase)
-    const dx = h * (g.lean + sway * .38)
-    const dy = -h * (1 - .23 * Math.abs(dx / h))
-    g.px = g.x + dx
-    g.py = g.y + dy
-    blade(g.x, g.y, dx, dy, g.lean * h * .21, 1.1, grassColors[g.shade])
+    const direction = g.lean < 0 ? -1 : 1
+    const pressure = air.x*.81 + air.y*direction*.48
+    const goal = pressure * (.56 + h/78) + direction*.51*g.load
+    const bend = flex(g, goal, 16 + 7*g.phase + 52/h, dt)
+    const tilt = Math.max(-1.42, Math.min(1.42, g.lean + sway*.36 + bend))
+    g.px = g.x + h*sin(tilt)
+    g.py = g.y - h*cos(tilt)
+    g.arc = h*(g.lean*.21 + bend*.24)
+  }
+}
+
+function drawGrass() {
+  for (const g of grass) {
+    blade(g.x, g.y, g.px-g.x, g.py-g.y, g.arc, 1.1, grassColors[g.shade])
     if (g.height > 16 && g.bud < .11) {
-      const x = g.x + dx, y = g.y + dy
-      const size = 1.25
-      leaf(x, y, -1 + sway * .4, 4.2 * size, '#e1dbad')
-      leaf(x, y, -2.2 + sway * .4, 3.5 * size, '#ece4c6')
+      const tilt = Math.atan2(g.px-g.x, g.y-g.py)
+      leaf(g.px, g.py, -1 + tilt, 5.25, '#e1dbad')
+      leaf(g.px, g.py, -2.2 + tilt, 4.38, '#ece4c6')
     }
   }
 }
@@ -110,7 +120,7 @@ function drawGrass() {
 const branches = [], leaves = []
 const root = { x: 0, y: 0, w: 6.8, level: 0 }
 function branch(parent, x, y, w, level) {
-  const node = { parent, x, y, w, level, arc: (random() - .5) * 8 }
+  const node = { parent, x, y, w, level, bend: 0, velocity: 0, arc: (random() - .5) * 8 }
   branches.push(node)
   return node
 }
@@ -142,16 +152,22 @@ for (const [x, y, w, angle, length] of [
 }
 
 const bark = ['#847160', '#8c7864', '#96816c', '#9f8871', '#ae9375']
-function drawBranches() {
+function drawBranches(dt) {
   const scale = .86
   root.px = 565
   root.py = 24
   root.size = root.w * scale
-  const breeze = wind(root.px)
+  const baseWind = wind(root.px)
   for (const b of branches) {
     const p = b.parent
-    b.px = p.px + (b.x - p.x) * scale + breeze * (b.y - p.y) * b.y * .00046
-    b.py = p.py - (b.y - p.y) * scale
+    const dx = (b.x - p.x) * scale + baseWind * (b.y - p.y) * b.y * .00046
+    const dy = -(b.y - p.y) * scale
+    const air = breeze.local(p.px + dx, p.py + dy)
+    b.pressure = Math.hypot(air.x, air.y)
+    const torque = (dx*air.y - dy*air.x) / Math.max(1, Math.hypot(dx,dy))
+    const angle = flex(b, torque * (.012 + .042*b.level), 8 + b.level*2.4, dt)
+    b.px = p.px + dx*cos(angle) - dy*sin(angle)
+    b.py = p.py + dx*sin(angle) + dy*cos(angle)
     b.size = Math.max(.36, b.w * scale)
     const w = b.level > p.level ? b.size * 1.28 : p.size
     const a = Math.atan2(b.py - p.py, b.px - p.px)
@@ -171,31 +187,46 @@ function drawBranches() {
   }
 }
 
-let falling = null
-function drawLeaves() {
+const falling = new Map()
+let nextShake = 0
+function drawLeaves(dt) {
   for (const l of leaves) {
+    if (falling.has(l)) continue
     const b = l.tip
-    const a = l.a + wind(b.px, l.phase * .1) * .34 + .09 * sin(time * 3 + l.phase)
+    const a = l.a + wind(b.px, l.phase * .1) * .34 + .09 * sin(time * 3 + l.phase) + b.bend * 2
     const x = b.px + cos(a) * l.offset
     const y = b.py + sin(a) * l.offset
-    const size = l.length
-    if (!reduced.matches && time >= nextDrop && b.level === 4 && b.y > 130 && random() < .045) {
-      falling = { source: l, x, y, a, size, start: time }
-      nextDrop = time + 12 + random() * 20
+    const shaken = breeze.fastStroke && time >= nextShake && b.pressure > .65
+    const loose = time >= nextDrop && b.y > 130
+    if (!reduced.matches && b.level === 4 && falling.size < 4 &&
+        (shaken || loose) && random() < .06) {
+      falling.set(l, { x, y, a, vx: 12, vy: 8, start: time })
+      nextShake = time + .16
+      if (loose) nextDrop = time + 12 + random() * 20
+      continue
     }
     const shade = Math.max(0, l.shade - Number(y > -54 && l.phase < 5))
-    if (falling?.source !== l) leaf(x, y, a, size, leafColors[shade])
+    leaf(x, y, a, l.length, leafColors[shade])
   }
-  if (!falling || reduced.matches) return
-  const f = falling
-  const t = time - f.start
-  const x = f.x + 14 * t + 15 * sin(t * 2.5)
-  const y = f.y + t * 33 + 7 * (1 - cos(t * 3))
-  const size = f.size * (1 - smooth((y + 12) / 36))
-  if (size < .1) falling = null
-  else leaf(x, y, f.a + t * 2, size * (.76 + .24 * cos(t * 5)), '#abc46d')
+
+  for (const [l, f] of falling) {
+    const t = time - f.start
+    const air = breeze.local(f.x, f.y)
+    // Drag limits the descent. A fresh upsweep can catch the same leaf again.
+    const drag = 1 - Math.exp(-3.1*dt)
+    f.vx = mix(f.vx, 13 + 38*cos(2.5*t) + 126*air.x + 30*gust(f.x), drag)
+    f.vy = mix(f.vy, 33 + 15*sin(3*t) + 245*air.y, drag)
+    f.x += f.vx*dt
+    f.y += f.vy*dt
+    f.a += dt*(2 + 3*air.x)
+    if (f.y < topY+5) { f.y = topY+5; f.vy = Math.max(0, f.vy) }
+    const faded = smooth((f.y + 12) / 42)
+    if (faded === 1 || f.x < left-24 || f.x > right+24) falling.delete(l)
+    else leaf(f.x, f.y, f.a, l.length*(1-faded)*(.74+.26*cos(t*5)), '#abc46d')
+  }
 }
 
+const breeze = createBreeze()
 const jade = createJade()
 const flower = createFlower((hyphenEdge[0] + hyphenEdge[1]) / 2, hyphenEdge[2])
 const island = createIsland()
@@ -260,12 +291,16 @@ function createLightTest() {
   return { advance, get playing() { return playing } }
 }
 
-function paint() {
+function paint(dt = 0) {
   ctx.clearRect(left, topY, right - left, bottomY - topY)
+  breeze.advance(dt)
   island.landscape()
-  drawBranches()
-  drawLeaves()
-  jade.draw(collection.updateLights())
+  drawBranches(dt)
+  drawLeaves(dt)
+  updateGrass(dt)
+  const lights = collection.updateLights()
+  if (breeze.light) lights.push(breeze.light)
+  jade.draw(lights)
   drawGrass()
   flower.draw(island.support)
   island.landmarks()
@@ -283,6 +318,7 @@ function resize() {
   canvas.width = Math.round(canvas.clientWidth * ratio)
   canvas.height = Math.round(canvas.clientHeight * ratio)
   ctx.setTransform(unit * ratio, 0, 0, unit * ratio, box.left * ratio, box.top * ratio)
+  breeze.reset()
   flower.resize()
   island.resize()
   collection.resize()
@@ -305,14 +341,14 @@ function tick(now) {
   lightTest?.advance(dt)
   time += dt
   if (time > gustStart + 5) gustStart = time + 9 + random() * 17
-  paint()
+  paint(dt)
 }
 
 function start() {
   cancelAnimationFrame(frame)
   last = performance.now()
   if (reduced.matches) {
-    falling = null
+    falling.clear()
     paint()
   }
   if (!reduced.matches || lightTest?.playing) frame = requestAnimationFrame(tick)

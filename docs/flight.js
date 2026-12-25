@@ -123,6 +123,7 @@ function createFlight(insects) {
     b.pos.x = mix(l.x, p.x, t)
     b.pos.y = mix(l.y, p.y, t) - Math.min(44, l.y * .42) * sin(PI * t)
     b.rest = l.beacon || l.orbit !== undefined ? 0 : smooth((t - .8) * 5)
+    if (l.perch?.height && b.rest > 0) l.perch.load = b.rest
     if (l.elapsed > l.duration + l.stay) {
       b.landing = null
       b.heading = -PI / 2 + random() * 1.8 - .9
@@ -146,6 +147,7 @@ function createFlight(insects) {
 
   function advance(dt, held, browsing) {
     populate(dt, held, browsing)
+    for (const g of blades) g.load = 0
     if (browsing || !dt || reduced.matches) return
     const beacon = island.beacon
     if (beacon && beacon !== previousBeacon && !active.some(b => b.landing?.beacon === beacon)) {
@@ -193,7 +195,10 @@ function createFlight(insects) {
     const bottom = Math.min(height, groundY + 94 * unit)
     const avoid = (v, limit) => clamp(1 - v / margin) - clamp(1 - (limit - v) / margin)
     for (const b of active) {
-      if (b === held) continue
+      if (b === held) {
+        if (b.landing?.perch?.height) b.landing.perch.load = b.rest
+        continue
+      }
       if (b.landing) {
         land(b, dt)
         continue

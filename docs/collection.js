@@ -779,7 +779,8 @@ function createCollection(localPreview) {
       b.x = target.x
       b.y = target.y
     } else {
-      const step = 1 - Math.exp(-(dim ? 17 : 6) * dt)
+      const rate = dim ? 17 : b.rest ? 24 : 6
+      const step = 1 - Math.exp(-rate * dt)
       b.fade = mix(b.fade, dim, 1 - Math.exp(-6 * dt))
       if (dim && b.dock) b.dock = b.dock < .01 ? 0 : b.dock * Math.exp(-10 * dt)
       if (b !== held || group || code) {
@@ -834,7 +835,6 @@ function createCollection(localPreview) {
     const dt = Math.min(.08, time - lastPaint)
     lastPaint = time
     const free = !group && !code
-    const pointer = free && island.pointer
     flight.advance(dt, free ? held : null, !free)
     if (list) sampleScroll(dt)
     const edgeRoom = list ? list.spacing * .2 : 0
@@ -866,9 +866,7 @@ function createCollection(localPreview) {
       if (listed) updateLabel(b, rowY, anchorY, visible)
       const { link, x, y } = b
       const focus = free && held === b
-      // A gradual wake-up near the pointer also reveals a dim light's type.
-      const wake = pointer ? smooth(1 - Math.hypot(x - pointer.x, y - pointer.y) / 98) : 0
-      const attention = Math.max(wake, free && b.landing?.beacon ? .85 : 0)
+      const attention = free && b.landing?.beacon ? .85 : 0
       b.wake = mix(b.wake, attention, reduced.matches ? 1 : 1 - Math.exp(-dt * 7))
       const close = Math.max(b.dock, focus ? 1 : b.wake * b.presence)
       const depth = mix(b.depth, 1, close)
