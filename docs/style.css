@@ -8,7 +8,7 @@ main {
   position: relative;
   height: 100vh;
   height: 100dvh;
-  overflow: hidden;
+  overflow: clip;
   background: radial-gradient(ellipse 65% 58% at 52% 61%, #0e2425, transparent 82%), linear-gradient(#050912, #081421 54%, #060c11);
 }
 
@@ -186,7 +186,7 @@ button {
 
 @media (any-pointer: fine) and (forced-colors: none) {
   .flower { cursor: url("cursors/watering-can.svg") 3 24, pointer; }
-  .firefly { cursor: url("cursors/net.svg") 10 10, pointer; }
+  .firefly, .flower-visitor { cursor: url("cursors/net.svg") 10 10, pointer; }
 }
 
 .github {

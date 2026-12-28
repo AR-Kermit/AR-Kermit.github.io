@@ -10,10 +10,11 @@ function createLake() {
   const rebounds = []
   const main = document.querySelector('main')
   const interval = 1 / 80
-  // Precomputed wave phases avoid millions of trig calls in the pixel loop.
-  const phases = Float32Array.from({ length: 2048 }, (_, i) => sin(2*PI*i/2048))
-  const wave = a => phases[(a * (2048 / (2*PI))) & 2047]
-  const flecks = Array.from({length: 76}, () => [random(), random(), random()])
+  // Independent slow currents across the lake, with no shared horizontal crests.
+  const currents = Array.from({ length: 76 }, () => ({
+    phase: random() * 2 * PI, speed: .42 + random() * .54, depth: .035 + random() * .063
+  }))
+  let drift, ripple, driftX, blendX, waterScale
 
   function resize() {
     width = canvas.clientWidth
@@ -24,6 +25,18 @@ function createLake() {
     depth = source.height = Math.min(384, line)
     image = water.createImageData(w, h)
     image.data.fill(255)
+    // Keep a small island's shorter reflection in motion too.
+    waterScale = Math.max(.65, Math.min(unit, 1.1))
+    const spacing = 54 * waterScale
+    drift = new Float32Array(Math.ceil(width / spacing) + 1)
+    ripple = new Float32Array(drift.length)
+    driftX = new Uint16Array(w)
+    blendX = new Float32Array(w)
+    for (let x = 0; x < w; x++) {
+      const u = x * width / (spacing * w)
+      driftX[x] = Math.floor(u)
+      blendX[x] = smooth(u - driftX[x])
+    }
     cols = Math.min(540, Math.ceil(width / 3)) + 4
     rows = Math.min(274, Math.ceil(height / 1.18)) + 4
     scaleX = (cols-4) / width
@@ -133,18 +146,28 @@ function createLake() {
     const t = reduced.matches ? 0 : time
     const waves = activeUntil > 0
     const xScale = (cols-4)/w, yScale = (rows-4)/h
+    // Small patches of wind pass across the slower currents. Each patch
+    // fades in and out independently, so crests don't span the whole lake.
+    const wind = currents.map(c => .68 + .32 * sin(c.phase + t * c.speed * .65))
     for (let y=0; y<h; y++) {
       const v = y/h
       const py = y*height/h
       const fade = (1-v)**2
       const strength = .45*fade + .05*(1-v)
       const sampleY = depth*(1-v**3) - py*1.11*(1-v*v)*depth/line
-      const swell = .21*sin(py*.42+t*1.32) + .15*sin(py*1.3-t*1.04)
-      const amount = Math.min(1,py/22)*(.85+v*4)
+      const distance = py / waterScale
+      const amount = smooth(distance / 27) * (1.65 + v * 2) * waterScale
+      for (let i = 0; i < drift.length; i++) {
+        const k = i % currents.length
+        const { phase, depth, speed } = currents[k]
+        const swell = sin(phase + distance * depth - t * speed * 1.35)
+        drift[i] = swell
+        ripple[i] = wind[k] * sin(phase * 2.3 + distance * (.13 + depth * 1.7) +
+          t * (1 + speed * 1.6) + .8 * swell)
+      }
       const j = 2 + Math.floor(y*yScale)
       const fy = y*yScale-(j-2)
       const row = j*cols
-      const step = width/w
       for (let x=0;x<w;x++) {
         const k = (y*w+x)*4
         let gx=0, gy=0
@@ -155,20 +178,23 @@ function createLake() {
           gx = mix(field[p+1]-field[p], field[p+cols+1]-field[p+cols],fy)
           gy = mix(field[p+cols]-field[p], field[p+cols+1]-field[p+1],fx)
         }
-        const px = x*step
-        const swellX = wave(px*.024+py*.11+t*.72)
-        const shimmer = swell + .58*wave(py*.73 + px*.035 - t*1.17 + swellX*2) +
-          .38*wave(py*1.81 - px*.028 + t*.86) + .23*wave(py*.32 + px*.067 - t*.57)
-        const sx = Math.min(w-1,Math.max(0,Math.round(x + (amount*shimmer + 16*gx)*w/width)))
-        const sy = Math.min(depth-1,Math.max(0,Math.round(sampleY-1 + (amount*shimmer*2.5 + 34*gy)*depth/line)))
-        const q = (sy*w+sx)*4
+        const i = driftX[x]
+        const sway = mix(drift[i], drift[i+1], blendX[x])
+        const flutter = mix(ripple[i], ripple[i+1], blendX[x])
+        const sx = Math.min(w-1,Math.max(0,x + (amount*(sway + .52*flutter) + 16*gx)*w/width))
+        const sy = Math.min(depth-1,Math.max(0,sampleY-1 + (amount*(.68*sway - .86*flutter) + 34*gy)*depth/line))
+        // Blend adjacent samples so a subpixel drift doesn't step between scanlines.
+        const ix = Math.floor(sx), iy = Math.floor(sy)
+        const dx = sx-ix, dy = sy-iy
+        const q = (iy*w+ix)*4, right = ix < w-1 ? 4 : 0, down = iy < depth-1 ? w*4 : 0
+        const a = (1-dx)*(1-dy), b = dx*(1-dy), c = (1-dx)*dy, d = dx*dy
+        const r = a*src[q] + b*src[q+right] + c*src[q+down] + d*src[q+down+right]
+        const g = a*src[q+1] + b*src[q+right+1] + c*src[q+down+1] + d*src[q+down+right+1]
+        const blue = a*src[q+2] + b*src[q+right+2] + c*src[q+down+2] + d*src[q+down+right+2]
         const gleam = Math.min(104, Math.max(-11, gy*234 - gx*55)) * (1-.36*v)
-        const flicker = 1 + .19*shimmer
-        const reflection = strength*flicker
-        const glow = (1+shimmer*.19+.08*swellX)*fade
-        out[k]   = 4  + 6*glow  + .66*reflection*src[q]   + .51*gleam
-        out[k+1] = 12 + 19*glow + .89*reflection*src[q+1] + .87*gleam
-        out[k+2] = 17 + 18*glow + .94*reflection*src[q+2] + gleam
+        out[k]   = 4  + 6*fade  + .66*strength*r    + .51*gleam
+        out[k+1] = 12 + 19*fade + .89*strength*g    + .87*gleam
+        out[k+2] = 17 + 18*fade + .94*strength*blue + gleam
       }
     }
     water.putImageData(image,0,0)
@@ -183,18 +209,9 @@ function createLake() {
       render(lights)
       lastReflection = time
     }
-    const t = reduced.matches ? 0 : time
     ctx.save()
     ctx.setTransform(canvas.width/width,0,0,canvas.height/(line+height),0,0)
     ctx.drawImage(surface,0,line,width,height)
-    // Broken threads of light at the contact line.
-    for (const [u,v,r] of flecks) {
-      const x = u*width + 6*sin(t*.63+v*48)
-      const y = line + v*v*height*.34
-      ctx.globalAlpha = (.09 + .08*sin(t*1.23+r*24))*(1-v*.75)
-      ctx.fillStyle = '#b5edde'
-      ctx.fillRect(x,y,3+20*r,.65+r*.65)
-    }
     ctx.restore()
   }
 
@@ -293,7 +310,7 @@ function createDew(lake) {
       const air = breeze.local(d.x,d.y)
       if (d.edge) {
         d.x += d.vx*dt
-        d.y = ground(d.x,d.edge)-d.r
+        d.y = jade.surfaceY(d.x,ground(d.x,d.edge))-d.r
         if (d.x < d.edge[0] || d.x > d.edge[1]) {
           d.edge = null
           d.vx *= .35
@@ -307,7 +324,7 @@ function createDew(lake) {
       if (!d.bounced) {
         const edge = ledges.find(([a,b])=>d.x>=a && d.x<=b)
         if (edge) {
-          const top = ground(d.x,edge)
+          const top = jade.surfaceY(d.x,ground(d.x,edge))
           if (before<=top && d.y>=top) {
             splash(d.x,top)
             d.y=top-d.r

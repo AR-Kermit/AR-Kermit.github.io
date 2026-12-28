@@ -12,13 +12,13 @@ function createRunoff() {
   }
 
   function inside(type,x,y) {
-    if (type === 'jade' && (y < 0 || y > 85 || x < 0 || x > 729)) return false
+    if (type === 'jade' && (y < -14 || y > 86 || x < 0 || x > 729)) return false
     return probe.isPointInPath(shapes[type](),x,y,type === 'jade' ? 'evenodd' : 'nonzero')
   }
 
   function contact(x,y) {
-    if (Math.abs(x-148)<55 && y<0 && inside('tools',x,y)) return 'tools'
-    if (Math.abs(x-420)<72 && y<26 && inside('games',x,y)) return 'games'
+    if (Math.abs(x-148)<55 && y<20 && inside('tools',x,y)) return 'tools'
+    if (Math.abs(x-420)<72 && y<43 && inside('games',x,y)) return 'games'
     return inside('jade',x,y) ? 'jade' : null
   }
 

@@ -4,7 +4,7 @@ function createFlower(rootX, rootY) {
   const trigger = document.querySelector('.flower')
   let watered = -Infinity, moisture = 0, nod = 0, pollinated = -Infinity
   const { dot, glow } = drawing(ctx)
-  const flower = { x: rootX, y: rootY - 39, visit: 0, resize: positionTrigger, draw }
+  const flower = { x: rootX, y: rootY - 39, resize: positionTrigger, draw }
 
   flower.catchRain = (amount = 1) => {
     nod = Math.min(1, nod + .36)
@@ -19,7 +19,8 @@ function createFlower(rootX, rootY) {
     // Keep the hit area still while the flower bends toward the pointer.
     const stem = 39 * Math.max(.62, unit)
     trigger.style.left = (rootX - left) * unit + 'px'
-    trigger.style.top = (rootY - topY) * unit - stem + 6 + 'px'
+    // Keep the bottom of the 52px touch target clear of the hyphen.
+    trigger.style.top = (rootY - topY) * unit - Math.max(27, stem - 6) + 'px'
     trigger.style.setProperty('--guide', Math.max(17, (rootY + 30) * unit - stem - 15) + 'px')
   }
 
@@ -29,11 +30,9 @@ function createFlower(rootX, rootY) {
   trigger.hidden = false
   return flower
 
-  function draw({ action, intensity, lean, idle, idleStart }) {
+  function draw({ action, intensity, lean, bend }) {
     const age = time - Math.max(watered, pollinated)
-    const sinceClick = time - watered
     const bloom = reduced.matches ? 0 : smooth(age / .9) * (1 - smooth((age - 4) / 2))
-    flower.visit = reduced.matches ? 0 : smooth(sinceClick / 1.8) * (1 - smooth((sinceClick - 3.4) / 2))
     const attention = reduced.matches ? 0 : action
     const scale = Math.max(.62, unit)
     const sway = wind(rootX) * 5 + attention * lean * 7
@@ -42,12 +41,13 @@ function createFlower(rootX, rootY) {
       nod *= .78
       moisture = Math.max(0, moisture - .025)
     }
-    const height = 39 + 5 * bloom + 2 * attention - 4 * nod
+    const height = 39 + 5 * bloom + 2 * attention - 4 * nod + 34 * bend
+    const baseY = jade.surfaceY(rootX, rootY)
     flower.x = rootX + sway * scale / unit
-    flower.y = rootY - height * scale / unit
+    flower.y = baseY - height * scale / unit
 
     ctx.save()
-    ctx.translate(rootX, rootY)
+    ctx.translate(rootX, baseY)
     ctx.scale(scale / unit, scale / unit)
     const stem = '#93ad62'
     blade(0, 1, sway, -height, -3, 1.5, stem)
@@ -68,15 +68,9 @@ function createFlower(rootX, rootY) {
         dot(16*sin(i*3.9+sinceRain), -7-sinceRain*(10+i*2), 1.2, '#ffe994')
       }
     }
-    if (idle) {
-      const t = (time - idleStart) / 1.65
-      ctx.globalAlpha = idle
-      for (let i = -1; i <= 1; i++) {
-        dot(i * (6 + 15 * t) + sin(t * 7 + i) * 4, -9 - t * (32 - 10 * i), 1.45, '#ffd2dc')
-      }
-    }
     ctx.restore()
     ctx.rotate(sway * .035)
+    ctx.scale(1 - .65 * bend, 1 + bend)
     ctx.scale(1 + bloom * .25 + attention * .14, 1 + bloom * .25 + attention * .14)
 
     for (let i = 0; i < 11; i++) {

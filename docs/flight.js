@@ -9,7 +9,9 @@ function createFlight(insects) {
   // The rotating order is independent of the catalogue and its search order.
   // Reserve the first foreground spot for the first published work on load.
   const realCount = insects.length
-  const order = insects.slice()
+  // Sponsorship lights live in the flower and never enter the roaming pool.
+  const order = insects.filter(b => b.type !== 'support')
+  const guide = order.find(b => b.type === 'tools')
   for (let i = order.length - 1; i > 1; i--) {
     const j = 1 + Math.floor(random() * i)
     const swap = order[i]
@@ -56,7 +58,14 @@ function createFlight(insects) {
     nextChange = time + 4
     nextLanding = time + 1.6
     nextGather = time + 16 + random() * 9
-    for (const b of insects) initialize(b)
+    for (const b of order) initialize(b)
+    if (guide && island.tools.guiding && !reduced.matches) {
+      const beacon = island.tools
+      const x = Math.min(width - 28, beacon.x + width * .16)
+      const y = Math.max(42, beacon.y - height * .24)
+      guide.pos = { x, y }
+      guide.landing = { beacon, intro: true, x, y, elapsed: time, duration: 1.5, stay: 3.3 }
+    }
   }
 
   function initialize(b) {
@@ -110,7 +119,10 @@ function createFlight(insects) {
   function land(b, dt) {
     const l = b.landing
     l.elapsed += dt
-    const p = l.beacon ? {
+    const p = l.intro ? {
+      x: l.beacon.x - 39 + 7 * cos(l.elapsed * 3),
+      y: l.beacon.y - 27 + 6 * sin(l.elapsed * 3)
+    } : l.beacon ? {
       x: l.beacon.x + 23 * cos(l.elapsed * 3),
       y: l.beacon.y - 31 + 9 * sin(l.elapsed * 3)
     } : point(l.perch)
@@ -147,6 +159,7 @@ function createFlight(insects) {
 
   function advance(dt, held, browsing) {
     populate(dt, held, browsing)
+    if (guide?.landing?.intro && !island.tools.guiding) guide.landing = null
     for (const g of blades) g.load = 0
     if (browsing || !dt || reduced.matches) return
     const beacon = island.beacon

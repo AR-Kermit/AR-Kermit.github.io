@@ -97,19 +97,46 @@ function createIsland() {
   let scale, pointer, beacon
   function entry(type, phase, delay) {
     const el = main.querySelector('[data-group="' + type + '"]')
-    return { type, el, phase, next: delay, idleStart: -Infinity, near: 0, action: 0, intensity: 0 }
+    const spot = { type, el, phase, next: delay, idleStart: -Infinity, near: 0, action: 0,
+      intensity: 0, bend: 0, velocity: 0 }
+    el.addEventListener('click', () => {
+      spot.over = true
+      spot.velocity = -5.8
+    })
+    return spot
   }
   const tools = entry('tools', 0, 3)
   const games = entry('games', 2.1, 7)
   const support = entry('support', 4.2, 11)
+  support.visitDuration = 8
+  support.visitStart = -Infinity
   const spots = [tools, games, support]
+
+  // Use the real toolbox and its existing hover label for the first visit.
+  function guide() {
+    tools.guiding = true
+    tools.next = 14
+    main.classList.add('guiding')
+    main.addEventListener('pointerdown', endGuide)
+    main.addEventListener('focusin', endGuide)
+    try { sessionStorage.setItem('toolboxGuided', '1') } catch {}
+  }
+
+  function endGuide() {
+    tools.guiding = false
+    main.classList.remove('guiding')
+    tools.el.classList.remove('guided')
+    main.removeEventListener('pointerdown', endGuide)
+    main.removeEventListener('focusin', endGuide)
+  }
 
   function resize() {
     scale = Math.max(unit, .66) / unit
     for (const [spot, x, y, height] of [[tools, 148, 0, 21], [games, 420, 22, 19]]) {
-      spot.el.style.left = (x - left) * unit + 'px'
-      spot.el.style.top = (y - topY - height * scale) * unit + 'px'
       spot.el.hidden = false
+      spot.el.style.left = (x - left) * unit + 'px'
+      // The hit target can be taller than the prop on a small screen.
+      spot.el.style.top = (y - topY) * unit - Math.max(height * scale * unit, spot.el.offsetHeight / 2 + 1) + 'px'
     }
     for (const spot of spots) {
       const box = spot.el.getBoundingClientRect()
@@ -127,10 +154,14 @@ function createIsland() {
   main.addEventListener('pointerleave', track)
   window.addEventListener('blur', track)
 
-  function feedback() {
+  function feedback(dt) {
     const busy = main.classList.contains('gathering')
     const hovered = pointer && spots.find(s => s.el.matches(':hover'))
-    let animating = spots.some(s => time - s.idleStart < 2.3)
+    if (tools.guiding && (busy || time >= 4.8 || hovered || main.querySelector('.firefly.held'))) endGuide()
+    const highlight = !tools.guiding ? 0 : reduced.matches ? 1 :
+      smooth((time - 1) / .65) * smooth((4.8 - time) / .65)
+    tools.el.classList.toggle('guided', highlight > .35)
+    let animating = tools.guiding || spots.some(s => time - s.idleStart < 2.3)
     beacon = null
     for (const s of spots) {
       const selected = s.el.getAttribute('aria-pressed') === 'true'
@@ -139,18 +170,27 @@ function createIsland() {
       const near = hovered === s || focus ? 1 : smooth((120 - distance) / 94)
       s.el.classList.toggle('near', distance <= 30 && (!hovered || hovered === s))
       s.near = reduced.matches ? near : mix(s.near, near, .22)
-      if (!reduced.matches && time >= s.next && !busy && !animating) {
+      if (!reduced.matches && !s.empty && time >= s.next && !busy && !animating) {
         s.idleStart = time
-        s.next = time + 8 + random() * 7
+        if (s === support) s.visitStart = time
+        s.next = time + (s.visitDuration || 0) + 8 + random() * 7
         animating = true
+      }
+      // Give the returning lights time to settle before the next visit.
+      if (s === support && (busy || reduced.matches)) {
+        s.idleStart = s.visitStart = -Infinity
+        if (selected) s.next = Math.max(s.next, time + 8)
       }
       const age = (time - s.idleStart) / 1.65
       s.idle = reduced.matches || busy || age >= 1 ? 0 : sin(age * PI) ** 2
       s.lean = pointer ? Math.max(-1, Math.min(1, (pointer.x - s.x) / 36)) : 0
       const pulse = reduced.matches ? .5 : .5 + .5 * sin(time * (1.36 + s.phase * .08) + s.phase)
       const muted = busy && !selected
-      s.action = selected ? 1 : Math.max(s.near, .67 * s.idle) * (muted ? .45 : 1)
-      s.intensity = (muted ? .12 : .31 + pulse * .27) + s.action * .56
+      s.action = selected ? 1 : Math.max(s.near, .67 * s.idle, s === tools ? highlight : 0) * (muted ? .45 : 1)
+      if (near === 1 && !s.over && !muted) s.velocity = 3.1
+      s.over = near === 1
+      flex(s, 0, 20, dt)
+      s.intensity = (muted || s.empty ? .12 : .31 + pulse * .27) + s.action * .56
       if (!busy && s.idle > .28) beacon = s
     }
   }
@@ -162,17 +202,20 @@ function createIsland() {
     ctx.restore()
   }
 
-  function at(x, y, size, draw) {
+  function at(x, y, spot, draw) {
+    y = jade.surfaceY(x, y)
+    const matrix = new DOMMatrix().translate(x, y)
+      .scale(scale * (1 - spot.bend * .56), scale * (1 + spot.bend))
     ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(size, size)
+    ctx.transform(matrix.a, 0, 0, matrix.d, x, y)
     ctx.lineJoin = ctx.lineCap = 'round'
     draw()
     ctx.restore()
+    return matrix
   }
 
-  function landscape() {
-    feedback()
+  function landscape(dt) {
+    feedback(dt)
     sky(canvas.clientWidth, canvas.clientHeight)
   }
 
@@ -231,15 +274,14 @@ function createIsland() {
   }
 
   function landmarks() {
-    at(148, 0, scale, toolbox)
-    at(420, 22, scale, gamepad)
-    const box = new DOMMatrix().translate(148,0).scale(scale)
+    const box = at(148, 0, tools, toolbox)
+    const pad = at(420, 22, games, gamepad)
     surfaces.tools = new Path2D()
     surfaces.tools.addPath(boxPath, box)
     surfaces.tools.addPath(lidPath, box.translate(0,-tools.action*7))
     surfaces.games = new Path2D()
-    surfaces.games.addPath(shellPath, new DOMMatrix().translate(420,22).scale(scale)
+    surfaces.games.addPath(shellPath, pad
       .translate(0,-games.action*6).rotate(gamepadAngle()*180/PI))
   }
-  return { resize, landscape, landmarks, tools, games, support, surfaces, get beacon() { return beacon } }
+  return { resize, landscape, landmarks, guide, tools, games, support, surfaces, get beacon() { return beacon } }
 }

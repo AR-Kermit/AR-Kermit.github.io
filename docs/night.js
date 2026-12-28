@@ -81,7 +81,7 @@ for (const edge of ledges) {
   for (let i = 0; i < (b - a) * 1.65; i++) {
     const x = mix(a, b, random())
     grass.push({
-      x, y: ground(x, edge) + 1.2, phase: random() * .65,
+      x, baseY: ground(x, edge) + 1.2, phase: random() * .65,
       height: (5 + 24 * random() ** 2) * patch * (edge === hyphenEdge ? .55 : 1),
       bend: 0, velocity: 0, load: 0, dew: 0,
       lean: random() - .5, shade: Math.floor(random() * 5), bud: random()
@@ -91,6 +91,7 @@ for (const edge of ledges) {
 
 function updateGrass(dt) {
   for (const g of grass) {
+    g.y = jade.surfaceY(g.x, g.baseY)
     const h = g.height * 1.13 * (unit < .65 ? 1.16 : 1)
     const air = breeze.local(g.x, g.y - h*.7)
     const sway = wind(g.x, g.phase)
@@ -155,7 +156,7 @@ const bark = ['#847160', '#8c7864', '#96816c', '#9f8871', '#ae9375']
 function drawBranches(dt) {
   const scale = .86
   root.px = 565
-  root.py = 24
+  root.py = jade.surfaceY(root.px, 24)
   root.size = root.w * scale
   const baseWind = wind(root.px)
   for (const b of branches) {
@@ -298,12 +299,20 @@ function createLightTest() {
   return { advance, get playing() { return playing } }
 }
 
+// The initial landing moves the whole island. Taps act on individual glyphs.
+const shore = { bend: -.055, velocity: 0 }
 function paint(dt = 0) {
   ctx.clearRect(left, topY, right - left, bottomY - topY)
   breeze.advance(dt)
-  island.landscape()
+  island.landscape(dt)
+  jade.advance()
   shower.advance(dt)
   shower.draw(0, collection.sprites)
+  const stretch = flex(shore, 0, 17, dt)
+  ctx.save()
+  ctx.translate(0, 86)
+  ctx.scale(1, 1 + stretch)
+  ctx.translate(0, -86)
   drawBranches(dt)
   drawLeaves(dt)
   updateGrass(dt)
@@ -315,6 +324,7 @@ function paint(dt = 0) {
   island.landmarks()
   shower.runoff.draw(lights)
   dew.update(dt, lights)
+  ctx.restore()
   shower.draw(1, collection.sprites)
   const fireflies = collection.paint()
   lake.reflect(dt, fireflies)
@@ -395,16 +405,23 @@ function discovered(key) {
   try { sessionStorage.setItem(key, '1') } catch {}
   if (key === currentTip) nextTip()
 }
+let guided = false
 try {
+  guided = !!sessionStorage.getItem('toolboxGuided')
   for (const key of tips.keys()) if (sessionStorage.getItem(key)) tips.delete(key)
 } catch {}
+if (!guided && works.tools.length && tips.has('propsExplored')) island.guide()
 nextTip()
 hint.addEventListener('animationiteration', e => {
   if (e.animationName === 'hint') nextTip()
 })
 
 canvas.addEventListener('click', e => {
-  if (!collection.close()) lake.hit(e.clientX, e.clientY, 2.3)
+  if (collection.close() || reduced.matches) return
+  if (jade.tap(e.clientX * canvas.width / canvas.clientWidth,
+    e.clientY * canvas.height / canvas.clientHeight)) {
+    lake.hit(e.clientX, lake.line + 5, 1.4)
+  } else lake.hit(e.clientX, e.clientY, 2.3)
 })
 window.addEventListener('resize', resize)
 reduced.addEventListener('change', start)

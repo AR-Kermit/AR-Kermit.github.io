@@ -16,6 +16,23 @@
 .flower { --tint: #ffb5c8; }
 .flower span { color: var(--tint); }
 
+/* A second hit area on the same button, following the light in canvas pixels. */
+.flower-visitor {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(44px, 10vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.gathering .flower-visitor { display: none; }
+@media (hover: hover) {
+  .flower:has(.flower-visitor:hover) span::after { height: max(var(--guide), 82px); }
+}
+@media (forced-colors: active) {
+  .flower-visitor { display: none; }
+}
+
 .landmark span {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -38,8 +55,20 @@
   background: linear-gradient(transparent, var(--tint));
 }
 
+.landmark.guided span,
 .landmark:focus-visible span,
 :is(.landmark, .flower).near span { opacity: 1; }
+
+:is(.landmark, .flower) span::before {
+  content: "";
+  position: absolute;
+  inset: -6px -12px auto;
+  height: 2.3em;
+  border-radius: 45%;
+  background: #03101bd9;
+  filter: blur(9px);
+  z-index: -1;
+}
 
 @media (hover: hover) {
   .landmark:hover span { opacity: 1; }
@@ -85,13 +114,37 @@
   .flower { margin-left: min(-17px, -5.5vw); }
 }
 
-.gathering .explore-hint { visibility: hidden; }
-.gathering :is(.landmark, .flower):not(:focus-visible) span { opacity: 0; }
+.guiding .explore-hint { visibility: hidden; animation-play-state: paused; }
+.gathering .explore-hint, main:has(.firefly.held) .explore-hint { visibility: hidden; }
+.gathering :is(.landmark, .flower):is([aria-pressed="true"], :not(:focus-visible)) span { opacity: 0; }
 .github, .landmark, .flower { z-index: 3; }
 .landmark:focus-visible { outline: 1px solid var(--tint); }
 .collection {
   font: 14px/1.45 system-ui, sans-serif;
   color: #d3dbd3;
+}
+
+/* Keep the mist outside the scroll mask and leave the light itself clear. */
+.collection:has(.browsing .listed)::before,
+.firefly:not(.listed) span::after,
+.controls::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: #03101be6;
+  border-radius: 40%;
+  filter: blur(14px);
+}
+.collection:has(.browsing .listed)::before {
+  left: calc(var(--fog-x) + 24px);
+  top: calc(var(--fog-y) - 10px);
+  width: var(--fog-w);
+  height: calc(var(--fog-h) + 20px);
+  opacity: .76;
+}
+.firefly:not(.listed) span::after, .controls::before {
+  inset: -10px -22px;
+  z-index: -1;
 }
 
 .firefly {
@@ -119,15 +172,31 @@
   align-content: center;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(315px, var(--room));
+  max-width: min(315px, 100vw - 28px);
   min-height: 44px;
-  padding-left: 58px;
+  isolation: isolate;
   color: #f1f5ee;
   text-shadow: 0 1px 4px #090a0b, 0 0 10px #090a0b;
   opacity: 0;
   pointer-events: none;
 }
-.firefly span::before {
+.firefly:not(.listed) span {
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+}
+/* The invisible part of the line bridges the pointer path to the label. */
+.firefly:not(.listed) span::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--dx));
+  top: calc(-1 * var(--dy) - 12px);
+  height: 24px;
+  width: calc(var(--length) + 5px);
+  transform-origin: left center;
+  transform: rotate(var(--angle));
+  background: linear-gradient(to right, transparent 10px, var(--color) 14px,
+    transparent calc(100% - 9px)) center / 100% 1px no-repeat;
+}
+.firefly.listed span::before {
   content: "";
   position: absolute;
   top: 50%;
@@ -136,13 +205,6 @@
   height: 1px;
   background: linear-gradient(to right, var(--color), transparent);
 }
-.firefly.reverse span {
-  left: auto;
-  right: 50%;
-  padding: 0 58px 0 0;
-  text-align: right;
-}
-.firefly.reverse span::before { left: auto; right: 14px; transform: rotate(180deg); }
 .firefly:is(.listed,.held,:focus-visible) span {
   opacity: 1;
   pointer-events: auto;
@@ -153,20 +215,21 @@
   opacity: 0;
   pointer-events: none;
   min-width: 0;
-  color: #bcc5bf;
-  font-size: 12px;
+  color: #e0ece9;
+  font-size: 13px;
   transform: translateY(8px);
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
 }
-.firefly:is(.held,:focus-visible) strong:has(+ small) { transform: translateY(-9px); }
-.firefly:is(.held,:focus-visible) small {
+:is(.compact .listed, .firefly.held, .firefly:focus-visible) strong:has(+ small) { transform: translateY(-9px); }
+:is(.compact .listed, .firefly.held, .firefly:focus-visible) small {
   opacity: 1;
   transform: translateY(13px);
 }
 .controls:not([hidden]) {
   position: absolute;
+  width: max-content;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -203,11 +266,6 @@
   border-bottom: 1px solid #c4e8cc50;
   color-scheme: dark;
 }
-@media (max-width: 550px) {
-  .firefly span { padding-left: 34px; }
-  .firefly.reverse span { padding-right: 34px; }
-  .firefly span::before { width: 15px; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .landmark span, .firefly:not(.listed) span { transition: opacity .2s ease-out; }
   .firefly strong, .firefly small {
@@ -226,7 +284,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 15px;
-  font-weight: 450;
+  font-weight: 600;
 }
 
 .item-preview {
@@ -252,8 +310,22 @@
 }
 .firefly { text-align: left; font: inherit; }
 @media (prefers-reduced-motion: no-preference) {
-  .item-preview:not([hidden]) { animation: reveal-code .2s ease-out; }
-  @keyframes reveal-code { from { opacity: 0; } }
+  .item-preview:not([hidden]), .controls:not([hidden]),
+  .firefly.held:not(.listed) :is(strong, small), .landmark.guided span,
+  main:not(.gathering) :is(.landmark, .flower):is(.near, :focus-visible) span,
+  .github:is(:hover, :focus-visible) img {
+    animation: spring-in .5s both;
+  }
+  .firefly.listed.held strong { animation: spring-in .42s; }
+  .collection:has(.browsing .listed)::before { animation: mist-in .2s ease-out; }
+  @keyframes mist-in { from { opacity: 0; } }
+  @keyframes spring-in {
+    0% { opacity: 0; scale: .88; translate: 0 6px; }
+    38% { opacity: 1; scale: 1.035; translate: 0 -2px; }
+    65% { scale: .986; translate: 0 1px; }
+    84% { scale: 1.005; }
+    100% { scale: 1; translate: 0; }
+  }
 }
 /* The scrollport is transparent so the list remains part of the landscape. */
 #swarm.browsing {
@@ -283,8 +355,13 @@
 }
 .firefly.listed span {
   left: 30px;
+  padding-left: 58px;
   max-width: calc(100% - 32px);
   transform: translateY(calc(-50% + var(--label-offset, 0px)));
+}
+@media (max-width: 550px) {
+  .firefly.listed span { padding-left: 34px; }
+  .firefly.listed span::before { width: 15px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .firefly.listed span { opacity: var(--label-opacity, 0); }

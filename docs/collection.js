@@ -1,7 +1,11 @@
 // Add one entry per published work. Each link and its light share a position.
 const works = {
   tools: [
-    { name: 'UE Toolkit', description: 'JetBrains · Unreal Engine', url: 'https://github.com/AR-Kermit/Jetbrains-UEToolkit' }
+    {
+      name: 'UE Toolkit', url: 'https://github.com/AR-Kermit/Jetbrains-UEToolkit',
+      description: '在 Rider 里跟踪 UE 构建进度和日志',
+      image: 'ue-toolkit.png', imageAlt: 'Rider 中的 UE Toolkit 构建进度窗口'
+    }
   ],
   games: [],
   experiments: [],
@@ -70,7 +74,7 @@ function createCollection(localPreview) {
       swarm.append(link)
       const bug = {
         link, title, item, type, tints, name: item.name, index: insects.length, wake: 0,
-        phase: random() * PI * 2, depth: random()
+        phase: random() * PI * 2, depth: random(), popped: -Infinity
       }
       insects.push(bug)
 
@@ -107,6 +111,24 @@ function createCollection(localPreview) {
 
   for (const [type, items] of Object.entries({ ...works, support })) appendItems(type, items)
   const realCount = insects.length
+  const petals = insects.filter(b => b.type === 'support')
+  const visitor = island.support.el.querySelector('.flower-visitor')
+  let visitorHeld = false
+  // Like a roaming work, stop only when the mouse moves onto the light.
+  visitor.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') visitorHeld = true
+  })
+  function releaseVisitor() { visitorHeld = false }
+  visitor.addEventListener('pointerleave', releaseVisitor)
+  visitor.addEventListener('pointercancel', releaseVisitor)
+  window.addEventListener('blur', releaseVisitor)
+  island.games.empty = !works.games.length
+  for (const [i, b] of petals.entries()) {
+    b.petal = i
+    b.presence = b.rest = 0
+    b.depth = 1
+    b.link.hidden = true
+  }
   const flight = createFlight(insects)
 
   function setTestCount(count) {
@@ -138,6 +160,7 @@ function createCollection(localPreview) {
     }
     if (panelZone) makeRoom(panelZone, added)
     swarm.classList.toggle('dense', insects.length > 24)
+    island.games.empty = !insects.some(b => b.type === 'games')
     if (group && !code) {
       savedOffset = swarm.scrollTop
       arrange()
@@ -177,7 +200,7 @@ function createCollection(localPreview) {
     if (!reduced.matches) {
       const full = qr.getBoundingClientRect()
       zoom = qr.animate([zoomFrame(zoomOrigin, full, opacity), zoomFrame(full, full, 1)], {
-        duration: 390, easing: 'cubic-bezier(.22,.78,.26,1)'
+        duration: 460, easing: 'cubic-bezier(.22,.94,.32,1.14)'
       })
     }
     qr.focus({ preventScroll: true })
@@ -239,40 +262,57 @@ function createCollection(localPreview) {
   function positionPreview() {
     hoverZones.length = 0
     if (!held || code) return
-    const box = held.title.getBoundingClientRect()
-    const y = box.top + box.height / 2
-    const view = list ? swarm.getBoundingClientRect() : box
-    const outside = y < view.top || y > view.bottom
-    if (preview?.isConnected) preview.hidden = outside
-    if (outside) return
-    reservePreview(box)
-    if (!preview?.isConnected || !preview.naturalWidth) return
-
-    const gap = 16, margin = 12
-    const ratio = preview.naturalWidth / preview.naturalHeight
-    const maxWidth = Math.min(held.item.code ? 164 : 232, ratio * Math.min(172, height - 2 * margin), width - 2 * margin)
-    const onLeft = view.left - gap - margin
-    const onRight = width - box.right - gap - margin
-    let w = maxWidth, x, top
-    if (Math.max(onLeft, onRight) >= Math.min(w, 76)) {
-      const leftSide = onLeft >= w || onLeft > onRight
-      w = Math.min(w, leftSide ? onLeft : onRight)
-      x = leftSide ? view.left - gap - w : box.right + gap
-      top = y - w / ratio / 2
-    } else {
-      // On narrow screens prefer the space above or below the whole list.
-      const upper = list && !controls.hidden ? controls.getBoundingClientRect().top : view.top
-      const lower = list ? Math.max(view.bottom, baseline + 94 * unit) : view.bottom
-      const above = upper > height - lower
-      const space = above ? upper : height - lower
-      w = Math.min(w, ratio * Math.max(0, space - gap - margin))
-      x = (box.left + box.right - w) / 2
-      top = above ? upper - gap - w / ratio : lower + gap
+    const { title, item } = held
+    const box = title.getBoundingClientRect()
+    const point = list ? { x: list.x, y: box.top + box.height / 2 } : held
+    let row
+    if (list) {
+      const view = swarm.getBoundingClientRect()
+      if (point.y < view.top || point.y > view.bottom) {
+        if (preview) preview.hidden = true
+        return
+      }
+      if (!preview?.isConnected) return reservePreview(box)
+      row = { left: view.left, right: box.right, bottom: view.bottom,
+        top: controls.hidden ? view.top : controls.getBoundingClientRect().top, qr: !!item.code }
     }
-    preview.style.width = w + 'px'
-    preview.style.left = Math.max(margin, Math.min(width - margin - w, x)) + 'px'
-    preview.style.top = Math.max(margin, Math.min(height - margin - w / ratio, top)) + 'px'
-    reservePreview(preview.getBoundingClientRect())
+
+    const scene = (x1, y1, x2, y2, weight) => ({
+      left: (x1 - left) * unit, top: baseline + y1 * unit,
+      right: (x2 - left) * unit, bottom: baseline + y2 * unit, weight
+    })
+    const avoid = [
+      scene(-16, -35, 745, 100, 900), scene(425, -235, 720, 20, 580),
+      { left: 0, right: width, top: baseline + 85 * unit, bottom: height, weight: 245 },
+      { left: width - 88, right: width, top: 0, bottom: 78, weight: 1200 }
+    ]
+    for (const { x, y } of [island.tools, island.games, island.support]) {
+      avoid.push({ left: x - 44, right: x + 44, top: y - 44, bottom: y + 44, weight: 1300 })
+    }
+    // Reserve space before the preview loads so the label doesn't jump.
+    const ratio = preview?.naturalWidth ? preview.naturalWidth / preview.naturalHeight :
+      item.code ? 1 : item.image ? 1.6 : 0
+    const { text, picture } = placeCallout(width, height, point, box, ratio, row, avoid)
+    if (!list) {
+      const dx = text.left - point.x, dy = text.top - point.y
+      // Intersect the ray to the caption centre with its near edge. Moving
+      // straight from light to text stays inside the link the whole way.
+      const cx = dx + text.width / 2, cy = dy + text.height / 2
+      const edge = 1 - 1 / Math.max(1, 2 * Math.abs(cx) / text.width, 2 * Math.abs(cy) / text.height)
+      title.style.setProperty('--dx', dx + 'px')
+      title.style.setProperty('--dy', dy + 'px')
+      title.style.setProperty('--length', (Math.hypot(cx, cy) * edge) + 'px')
+      title.style.setProperty('--angle', Math.atan2(cy, cx) + 'rad')
+      title.style.textAlign = dx >= 0 ? 'left' : dx + text.width <= 0 ? 'right' : 'center'
+    }
+    reservePreview(text)
+    if (!preview?.isConnected) return
+    preview.hidden = !picture
+    if (!picture) return
+    preview.style.width = picture.width + 'px'
+    preview.style.left = picture.left + 'px'
+    preview.style.top = picture.top + 'px'
+    reservePreview(picture)
   }
 
   function fadePreview() {
@@ -299,6 +339,7 @@ function createCollection(localPreview) {
     held?.link.classList.remove('held')
     held = bug
     held?.link.classList.add('held')
+    if (held) held.popped = time
     positionPreview()
     requestAnimationFrame(refreshMotion)
     const src = bug?.item.image?.trim() || bug?.item.code
@@ -338,31 +379,47 @@ function createCollection(localPreview) {
     }
     qr.inert = false
     qr.hidden = !code
+    const projects = insects.filter(b => b.type !== 'support')
+    const categories = new Set(projects.map(b => b.type))
+    const hasOtherWorks = categories.size > 1 || categories.has('experiments') || categories.has('other')
+    if (group === 'all' && !hasOtherWorks) group = owner.dataset.group
     const active = group === 'all' ? owner.dataset.group : group
     for (const el of triggers) {
       el.setAttribute('aria-pressed', el.dataset.group === active)
       el.setAttribute('aria-controls', 'swarm')
     }
-    const pool = insects.filter(b => group === 'all' ? b.type !== 'support' : b.type === group)
+    const pool = group === 'all' ? projects : insects.filter(b => b.type === group)
     if (pool.length < 6) search.value = ''
     const query = search.value.trim().toLowerCase()
     const matches = pool.filter(b => b.name.toLowerCase().includes(query))
-    const spacing = baseline < 320 ? 44 : 56
-    const clearance = active === 'tools' || active === 'support' ? 161 : 239
-    const bottom = Math.max(104, baseline - Math.max(100, Math.min(baseline * .52, clearance * unit)))
-    const count = Math.max(1, Math.min(6, Math.floor((bottom - 82) / spacing) + 1))
+    // On small islands the caption extends over the tree. Leave room for its crown.
+    const clearance = active === 'games' ? 239 : mix(239, 161, smooth((unit - .72) / .18))
+    const bottom = Math.max(104, baseline - Math.min(baseline * .52, Math.max(128, clearance * unit)))
+    // The flower has no header. Use that space before resorting to scrolling.
+    const available = bottom - (active === 'support' ? 44 : 82)
+    const spacing = active === 'support' ? Math.max(44, Math.min(56, Math.floor(available / 3))) :
+      baseline < 320 ? 44 : 56
+    const count = Math.max(1, Math.min(6, Math.floor(available / spacing) + 1))
     const origin = { tools: 148, support: 247, games: 420 }[active] ?? 365
-    const x = Math.max(30, Math.min((origin - left) * unit, width - 242))
+    const x = Math.max(30, Math.min((origin - left) * unit, width - 266))
     // Keep the search field stationary while the number of results changes.
     const first = bottom - (Math.min(pool.length, count) - 1) * spacing
     search.hidden = pool.length < 6
-    scope.hidden = active !== 'tools' && active !== 'games'
+    scope.hidden = !hasOtherWorks || active === 'support'
     scope.textContent = group === 'all' ? '返回' + types[active][0] : '全部作品'
-    controls.hidden = !!code || !group || (scope.hidden && matches.length > 0 && search.hidden)
-    controls.style.left = Math.max(12, Math.min(x - 16, width - 310)) + 'px'
-    controls.style.top = (pool.length ? first - 66 : bottom - 38) + 'px'
-    status.textContent = !pool.length ? (group === 'games' ? '还没有发布小游戏' : '暂无作品') :
-      !matches.length ? '没有找到作品' : matches.length + ' 项'
+    controls.hidden = !!code || !group || active === 'support'
+    if (!controls.hidden) {
+      const caption = group === 'all' ? '全部作品' : types[group][0]
+      const empty = group === 'games' ? '手柄在打盹，游戏还没上线' : '暂无作品'
+      status.textContent = !pool.length ? empty : !matches.length ? '没有找到作品' :
+        search.hidden ? caption : matches.length + ' 项'
+      status.style.color = search.hidden ? types[active][1] : ''
+      const solo = scope.hidden && search.hidden
+      const w = solo ? controls.offsetWidth : 286
+      const anchor = !pool.length ? island[active].x : x
+      controls.style.left = Math.max(12, Math.min(anchor - (solo ? w / 2 : 16), width - w - 12)) + 'px'
+      controls.style.top = (pool.length ? first - 66 : bottom - 38) + 'px'
+    }
     let zone = null
     if (code) {
       const size = Math.min(236, width - 44, baseline - 44)
@@ -389,6 +446,7 @@ function createCollection(localPreview) {
     list = showList && rows ? { x, first, spacing, rows } : null
     const moved = list && (previousList?.x !== x || previousList?.first !== first || swarm.scrollTop !== savedOffset)
     swarm.classList.toggle('browsing', showList)
+    swarm.classList.toggle('compact', showList && group !== 'support' && search.hidden)
     swarm.classList.toggle('scrollable', !!list && matches.length > rows)
     if (list) {
       swarm.style.left = x - 30 + 'px'
@@ -396,6 +454,11 @@ function createCollection(localPreview) {
       swarm.style.width = Math.min(356, width - x + 22) + 'px'
       swarm.style.height = rows * spacing + 'px'
       swarm.style.setProperty('--row', spacing + 'px')
+      const fog = swarm.parentElement.style
+      fog.setProperty('--fog-x', x + 'px')
+      fog.setProperty('--fog-y', first - spacing / 2 + 'px')
+      fog.setProperty('--fog-w', Math.min(width - x, group === 'support' ? 204 : 295) + 'px')
+      fog.setProperty('--fog-h', rows * spacing + 'px')
     }
     let row = 0
     for (const b of insects) {
@@ -404,12 +467,13 @@ function createCollection(localPreview) {
       b.reordered = listed && (moved || b.row !== nextRow)
       b.row = nextRow
       b.link.classList.toggle('listed', listed)
-      b.link.inert = !!code || (!!group && !listed)
+      b.link.inert = !!code || (!listed && (!!group || b.type === 'support'))
+      if (b.type === 'support') b.link.hidden = !listed
       if (listed) {
         b.link.hidden = false
         if (b.reordered) setLabel(b, 0)
         b.link.style.removeProperty('transform')
-        b.link.classList.remove('reverse')
+        b.title.style.removeProperty('text-align')
       }
     }
     if (list) {
@@ -648,6 +712,7 @@ function createCollection(localPreview) {
 
   function makeRoom(zone, lights = insects) {
     for (const b of lights) {
+      if (b.type === 'support') continue
       const x = b.x ?? b.pos.x, y = b.y ?? b.pos.y
       // Reopening the same list must not add another push to the last one.
       if (!zoneKey || (!code && b.atRow)) b.anchor = { x, y }
@@ -662,6 +727,7 @@ function createCollection(localPreview) {
   }
 
   function resize() {
+    releaseVisitor()
     if (code && qr.inert) zoom.onfinish()
     if (code && width && height) {
       const x = (zoomOrigin.left + zoomOrigin.width / 2) / width * canvas.clientWidth
@@ -679,7 +745,12 @@ function createCollection(localPreview) {
     arrange()
   }
 
+  function flowerCenter() {
+    return { x: (flower.x - left) * unit, y: (flower.y - topY) * unit }
+  }
+
   function roam(b) {
+    if (b.type === 'support') return b.pos
     if (group || code) {
       const p = b.retreat
       const age = time - p.start
@@ -691,11 +762,7 @@ function createCollection(localPreview) {
         y: mix(p.y0, p.y, progress) + drift * cos(age * .8 + b.phase)
       }
     }
-    if (b.index || !flower.visit) return b.pos
-    return {
-      x: mix(b.pos.x, (flower.x - left) * unit + 17, flower.visit),
-      y: mix(b.pos.y, (flower.y - topY) * unit - 52, flower.visit)
-    }
+    return b.pos
   }
 
   // Measure actual travel in list heights, so touch inertia, wheel input
@@ -728,6 +795,12 @@ function createCollection(localPreview) {
       arcX: entering ? -bend : bend * sin(b.phase),
       arcY: bend * .65 * cos(b.phase)
     }
+    if (b.type === 'support') {
+      // Fan out from the blossom, reversing from the current point on a quick toggle.
+      const spread = (b.petal - (petals.length - 1) / 2) * Math.min(32, distance * .16)
+      if (entering) b.transfer.cx = inside(b.transfer.cx + spread, width)
+      b.transfer.arcX = spread
+    }
   }
 
   function moveLight(b, target, visible, dt) {
@@ -744,6 +817,7 @@ function createCollection(localPreview) {
       b.reordered = false
       return
     }
+    if (!group && !code && held === b) return
     const starting = visible !== b.atRow || (visible && b.reordered)
     if (starting) {
       startTransfer(b, target, visible)
@@ -774,7 +848,10 @@ function createCollection(localPreview) {
       b.y = curve(path.y, path.cy, target.y, path.arcY, height)
       b.fade = mix(path.fade, dim, smooth(t))
       b.dock = mix(path.dock, Number(visible), smooth(t))
-      if (t === 1) b.transfer = null
+      if (t === 1) {
+        if (visible && !list.speed) b.popped = time
+        b.transfer = null
+      }
     } else if (visible) {
       b.x = target.x
       b.y = target.y
@@ -825,6 +902,35 @@ function createCollection(localPreview) {
 
   // Prepare the lights and sprites together so their reflections stay in sync.
   const sprites = []
+  function updateVisitor(free, dt) {
+    const { support, tools } = island
+    if (visitorHeld && free) {
+      // Pause just this orbit and its timeout, not the flower or other lights.
+      support.visitStart += dt
+      support.next += dt
+    }
+    const age = time - support.visitStart
+    if (!free || age >= support.visitDuration || petals.some(b => b.dock)) {
+      releaseVisitor()
+      if (!visitor.hidden) visitor.hidden = true
+      return
+    }
+    const fade = smooth(age / .65) * smooth((support.visitDuration - age) / .9)
+    const angle = 6 * PI * age / support.visitDuration + .2 * sin(age * 2)
+    const pulse = .68 + .32 * sin((visitorHeld ? time : age) * 3.5)
+    // Orbit the fixed stem so bending toward the pointer cannot move the target.
+    const radius = Math.min(56 + 6 * sin(age * 1.3), (support.x - tools.x) * .62)
+    const dx = fade * radius * sin(angle)
+    const dy = -6 + fade * Math.max(22 - support.y, 33 * cos(angle) - 53 + 4 * sin(age * 2.1))
+    const opacity = visitorHeld ? .95 : fade * (.65 + .27 * pulse)
+    sprites.push({ x: support.x + dx, y: support.y + dy, size: visitorHeld ? 1 : .74,
+      color: types.support[1], opacity, pulse, depth: 1, phase: 0, settled: 0 })
+    visitor.hidden = opacity < .095
+    if (!visitor.hidden) {
+      visitor.style.transform = 'translate(-50%, -50%) translate(' + dx + 'px,' + dy + 'px)'
+    }
+  }
+
   function updateLights() {
     sprites.length = 0
     const lights = [
@@ -835,17 +941,20 @@ function createCollection(localPreview) {
     const dt = Math.min(.08, time - lastPaint)
     lastPaint = time
     const free = !group && !code
+    const center = flowerCenter()
+    updateVisitor(free, dt)
     flight.advance(dt, free ? held : null, !free)
     if (list) sampleScroll(dt)
     const edgeRoom = list ? list.spacing * .2 : 0
     for (const b of insects) {
+      if (b.type === 'support') b.pos = center
       const listed = b.row >= 0
       const row = listed ? b.row - list.offset / list.spacing : -1
       const visible = listed && row > -.5 && row < list.rows - .5
       if (!b.presence && !visible && !b.atRow && !b.transfer && !b.dock && b !== held) {
         // Dormant works remain searchable, but have no invisible hit target.
         if (free && !b.link.hidden) b.link.hidden = true
-        const origin = free ? b.pos : b.retreat
+        const origin = free || b.type === 'support' ? b.pos : b.retreat
         b.x = origin.x
         b.y = origin.y
         b.vx = b.vy = b.wake = b.dock = 0
@@ -861,14 +970,15 @@ function createCollection(localPreview) {
         list[row < 0 ? 'above' : 'below'] = b
       }
       let target = visible ? { x: list.x, y: anchorY } : roam(b)
-      if (!visible && b !== held && hoverZones.length) target = avoidPreview(b, target)
+      if (!visible && b.type !== 'support' && b !== held && hoverZones.length) target = avoidPreview(b, target)
       moveLight(b, target, visible, dt)
       if (listed) updateLabel(b, rowY, anchorY, visible)
       const { link, x, y } = b
       const focus = free && held === b
       const attention = free && b.landing?.beacon ? .85 : 0
       b.wake = mix(b.wake, attention, reduced.matches ? 1 : 1 - Math.exp(-dt * 7))
-      const close = Math.max(b.dock, focus ? 1 : b.wake * b.presence)
+      const close = b.type === 'support' ? smooth(b.dock * 2) :
+        Math.max(b.dock, focus ? 1 : b.wake * b.presence)
       const depth = mix(b.depth, 1, close)
       const clock = time * (.95 + .19 * sin(b.phase))
       const wave = .5 + .5 * sin(clock + b.phase + .36 * sin(clock * .43 + b.phase))
@@ -881,18 +991,18 @@ function createCollection(localPreview) {
         const overWord = smooth((365 * unit + 32 - Math.abs(x - width / 2)) / 45)
         opacity *= 1 - .9 * overWord * smooth((y - baseline + 27) / 40)
       }
-      if (free) {
+      if (free && b.type !== 'support') {
         const hidden = !focus && opacity < .095
         if (link.hidden !== hidden) link.hidden = hidden
         if (!hidden) {
           link.style.transform = 'translate(' + x + 'px,' + y + 'px)'
-          link.classList.toggle('reverse', x > width * .5)
-          link.style.setProperty('--room', (Math.max(x, width - x) - 12) + 'px')
         }
       }
       if (emission < .015) continue
       const color = b.tints[Math.round(depth * 32)]
-      const size = (.32 + .64 * depth) * (1 - .22 * b.fade) * (b === held ? 1.18 : 1)
+      const age = time - b.popped
+      const pop = !reduced.matches && age < .65 ? .48 * sin(age * 22) * Math.exp(-age * 6) : 0
+      const size = (.32 + .64 * depth) * (1 - .22 * b.fade) * ((b === held ? 1.18 : 1) + pop)
       const radius = (36 + 54 * size) / Math.max(.65, unit)
       if (Math.abs(y - baseline - 42 * unit) < (42 + radius) * unit) {
         lights.push({ x: x / unit + left, y: y / unit + topY, r: radius,
