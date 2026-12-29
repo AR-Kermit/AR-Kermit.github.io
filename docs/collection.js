@@ -7,7 +7,18 @@ const works = {
       image: 'ue-toolkit.png', imageAlt: 'Rider 中的 UE Toolkit 构建进度窗口'
     }
   ],
-  games: [],
+  games: [
+    {
+      name: '怪物挤电梯', url: 'https://www.taptap.cn/app/1222491',
+      description: '拖动同级小怪合体，别让电梯超重',
+      image: 'monster-elevator.jpg', imageAlt: '电梯里的小怪、楼层倒计时和载重条'
+    },
+    {
+      name: '小芽冒险岛', url: 'https://www.taptap.cn/app/943396',
+      description: '带小芽收集自然元素，唤醒四季小岛',
+      image: 'sprout-island.jpg', imageAlt: '小芽冒险岛的春之岛和夏之岛选关界面'
+    }
+  ],
   experiments: [],
   other: []
 }
