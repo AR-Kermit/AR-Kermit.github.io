@@ -9,12 +9,17 @@ const works = {
   ],
   games: [
     {
-      name: '怪物挤电梯', url: 'https://www.taptap.cn/app/1222491',
+      order: 3, name: '猫猫夜班队', url: 'https://www.taptap.cn/app/1238242',
+      description: '点中领头鼠，让猫猫一扑撞翻一整排',
+      image: 'cat-night-shift.jpg', imageAlt: '第 27 关「失控双车道」中，芋圆扑向老鼠列车'
+    },
+    {
+      order: 2, name: '怪物挤电梯', url: 'https://www.taptap.cn/app/1222491',
       description: '拖动同级小怪合体，别让电梯超重',
       image: 'monster-elevator.jpg', imageAlt: '电梯里的小怪、楼层倒计时和载重条'
     },
     {
-      name: '小芽冒险岛', url: 'https://www.taptap.cn/app/943396',
+      order: 1, name: '小芽冒险岛', url: 'https://www.taptap.cn/app/943396',
       description: '带小芽收集自然元素，唤醒四季小岛',
       image: 'sprout-island.jpg', imageAlt: '小芽冒险岛的春之岛和夏之岛选关界面'
     }
@@ -22,6 +27,8 @@ const works = {
   experiments: [],
   other: []
 }
+
+works.games.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity))
 
 const support = [
   { name: '爱发电', url: 'https://ifdian.net/a/ar_kermit' },

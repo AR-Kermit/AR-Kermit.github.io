@@ -23,7 +23,7 @@
 对 AI 说「按 README 同步小游戏列表」即可。同步来源为 [AbyssalRealm 的 TapTap 厂商主页](https://www.taptap.cn/developer/386524)。
 
 1. 读取「厂商游戏」下的全部条目，逐个打开详情页。使用游戏正式名称，省略平台附加的「测试」等状态标签。
-2. 按 TapTap 应用 ID 匹配 [docs/collection.js](docs/collection.js) 中的 `works.games`，新增缺少的游戏，更新有变化的条目。链接统一使用 `https://www.taptap.cn/app/<应用 ID>`。
+2. 按 TapTap 应用 ID 匹配 [docs/collection.js](docs/collection.js) 中的 `works.games`，新增缺少的游戏，更新有变化的条目。链接统一使用 `https://www.taptap.cn/app/<应用 ID>`。保留已有游戏的 `order` 编号，新游戏从当前最大编号往后顺延。编号仅用于排序，页面不显示。数字越小越靠前，未编号的游戏排在最后。
 3. 参照现有条目写一句简短的中文玩法介绍，将官方游戏截图保存到 `docs/`，填写相对路径 `image` 和图片说明 `imageAlt`。已有合适的本地截图可直接复用。
 4. 核对链接和图片路径，汇报新增和更新的游戏。厂商页未列出的已有游戏先保留，单独列出供确认。
 
