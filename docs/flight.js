@@ -9,8 +9,7 @@ function createFlight(insects) {
   // The rotating order is independent of the catalogue and its search order.
   // Reserve the first foreground spot for the first published work on load.
   const realCount = insects.length
-  // Sponsorship lights live in the flower and never enter the roaming pool.
-  const order = insects.filter(b => b.type !== 'support')
+  const order = insects.slice()
   const guide = order.find(b => b.type === 'tools')
   for (let i = order.length - 1; i > 1; i--) {
     const j = 1 + Math.floor(random() * i)

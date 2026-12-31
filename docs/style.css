@@ -186,7 +186,7 @@ button {
 
 @media (any-pointer: fine) and (forced-colors: none) {
   .flower { cursor: url("cursors/watering-can.svg") 3 24, pointer; }
-  .firefly, .flower-visitor { cursor: url("cursors/net.svg") 10 10, pointer; }
+  .firefly { cursor: url("cursors/net.svg") 10 10, pointer; }
 }
 
 .github {
@@ -296,6 +296,9 @@ button {
 }
 
 .project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   position: absolute;
   left: 50%;
   bottom: 3%;

@@ -108,8 +108,6 @@ function createIsland() {
   const tools = entry('tools', 0, 3)
   const games = entry('games', 2.1, 7)
   const support = entry('support', 4.2, 11)
-  support.visitDuration = 8
-  support.visitStart = -Infinity
   const spots = [tools, games, support]
 
   // Use the real toolbox and its existing hover label for the first visit.
@@ -172,14 +170,8 @@ function createIsland() {
       s.near = reduced.matches ? near : mix(s.near, near, .22)
       if (!reduced.matches && !s.empty && time >= s.next && !busy && !animating) {
         s.idleStart = time
-        if (s === support) s.visitStart = time
-        s.next = time + (s.visitDuration || 0) + 8 + random() * 7
+        s.next = time + 8 + random() * 7
         animating = true
-      }
-      // Give the returning lights time to settle before the next visit.
-      if (s === support && (busy || reduced.matches)) {
-        s.idleStart = s.visitStart = -Infinity
-        if (selected) s.next = Math.max(s.next, time + 8)
       }
       const age = (time - s.idleStart) / 1.65
       s.idle = reduced.matches || busy || age >= 1 ? 0 : sin(age * PI) ** 2

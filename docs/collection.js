@@ -3,6 +3,7 @@ const works = {
   tools: [
     {
       name: 'UE Toolkit', url: 'https://github.com/AR-Kermit/Jetbrains-UEToolkit',
+      icon: 'icons/ue-toolkit.svg',
       description: '在 Rider 里跟踪 UE 构建进度和日志',
       image: 'ue-toolkit.png', imageAlt: 'Rider 中的 UE Toolkit 构建进度窗口'
     }
@@ -10,16 +11,19 @@ const works = {
   games: [
     {
       order: 3, name: '猫猫夜班队', url: 'https://www.taptap.cn/app/1238242',
+      icon: 'icons/cat-night-shift.png',
       description: '点中领头鼠，让猫猫一扑撞翻一整排',
       image: 'cat-night-shift.jpg', imageAlt: '第 27 关「失控双车道」中，芋圆扑向老鼠列车'
     },
     {
       order: 2, name: '怪物挤电梯', url: 'https://www.taptap.cn/app/1222491',
+      icon: 'icons/monster-elevator.png',
       description: '拖动同级小怪合体，别让电梯超重',
       image: 'monster-elevator.jpg', imageAlt: '电梯里的小怪、楼层倒计时和载重条'
     },
     {
       order: 1, name: '小芽冒险岛', url: 'https://www.taptap.cn/app/943396',
+      icon: 'icons/sprout-island.png',
       description: '带小芽收集自然元素，唤醒四季小岛',
       image: 'sprout-island.jpg', imageAlt: '小芽冒险岛的春之岛和夏之岛选关界面'
     }
@@ -31,10 +35,22 @@ const works = {
 works.games.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity))
 
 const support = [
-  { name: '爱发电', url: 'https://ifdian.net/a/ar_kermit' },
-  { name: 'Liberapay', url: 'https://liberapay.com/AR_Kermit/donate' },
-  { name: '支付宝', code: 'support/alipay.png' },
-  { name: '微信支付', code: 'support/wechat.png' }
+  {
+    name: '爱发电', icon: 'icons/afdian.png', url: 'https://ifdian.net/a/ar_kermit',
+    description: '去爱发电，为新作品加点电'
+  },
+  {
+    name: 'Liberapay', icon: 'icons/liberapay.png', url: 'https://liberapay.com/AR_Kermit/donate',
+    description: '定期赞助，支持开源项目的维护'
+  },
+  {
+    name: '支付宝', icon: 'icons/alipay.jpg', code: 'support/alipay.png',
+    description: '用支付宝扫码，给小花浇点水'
+  },
+  {
+    name: '微信支付', icon: 'icons/wechat-pay.png', code: 'support/wechat.png',
+    description: '用微信扫码，给小花浇点水'
+  }
 ]
 
 function createCollection(localPreview) {
@@ -78,9 +94,13 @@ function createCollection(localPreview) {
       link.style.setProperty('--color', color)
       link.setAttribute('aria-label', label + ' · ' + item.name + (item.code ? '二维码' : item.url ? '（在新标签页打开）' : ''))
       const title = document.createElement('span')
+      const icon = new Image(34, 34)
+      icon.alt = ''
+      icon.addEventListener('error', () => { icon.src = 'icon.svg' }, { once: true })
+      icon.src = item.icon?.trim() || 'icon.svg'
       const name = document.createElement('strong')
-      name.textContent = item.name + (item.url ? ' ↗' : item.code ? ' · 二维码' : '')
-      title.append(name)
+      name.textContent = item.name + (item.url ? ' ↗' : '')
+      title.append(icon, name)
       if (item.description?.trim()) {
         const note = document.createElement('small')
         note.id = 'work-note-' + insects.length
@@ -129,24 +149,7 @@ function createCollection(localPreview) {
 
   for (const [type, items] of Object.entries({ ...works, support })) appendItems(type, items)
   const realCount = insects.length
-  const petals = insects.filter(b => b.type === 'support')
-  const visitor = island.support.el.querySelector('.flower-visitor')
-  let visitorHeld = false
-  // Like a roaming work, stop only when the mouse moves onto the light.
-  visitor.addEventListener('pointermove', e => {
-    if (e.pointerType === 'mouse') visitorHeld = true
-  })
-  function releaseVisitor() { visitorHeld = false }
-  visitor.addEventListener('pointerleave', releaseVisitor)
-  visitor.addEventListener('pointercancel', releaseVisitor)
-  window.addEventListener('blur', releaseVisitor)
   island.games.empty = !works.games.length
-  for (const [i, b] of petals.entries()) {
-    b.petal = i
-    b.presence = b.rest = 0
-    b.depth = 1
-    b.link.hidden = true
-  }
   const flight = createFlight(insects)
 
   function setTestCount(count) {
@@ -321,7 +324,6 @@ function createCollection(localPreview) {
       title.style.setProperty('--dy', dy + 'px')
       title.style.setProperty('--length', (Math.hypot(cx, cy) * edge) + 'px')
       title.style.setProperty('--angle', Math.atan2(cy, cx) + 'rad')
-      title.style.textAlign = dx >= 0 ? 'left' : dx + text.width <= 0 ? 'right' : 'center'
     }
     reservePreview(text)
     if (!preview?.isConnected) return
@@ -419,7 +421,8 @@ function createCollection(localPreview) {
       baseline < 320 ? 44 : 56
     const count = Math.max(1, Math.min(6, Math.floor(available / spacing) + 1))
     const origin = { tools: 148, support: 247, games: 420 }[active] ?? 365
-    const x = Math.max(30, Math.min((origin - left) * unit, width - 266))
+    const room = width <= 550 ? 300 : 324
+    const x = Math.max(30, Math.min((origin - left) * unit, width - room))
     // Keep the search field stationary while the number of results changes.
     const first = bottom - (Math.min(pool.length, count) - 1) * spacing
     search.hidden = pool.length < 6
@@ -464,7 +467,6 @@ function createCollection(localPreview) {
     list = showList && rows ? { x, first, spacing, rows } : null
     const moved = list && (previousList?.x !== x || previousList?.first !== first || swarm.scrollTop !== savedOffset)
     swarm.classList.toggle('browsing', showList)
-    swarm.classList.toggle('compact', showList && group !== 'support' && search.hidden)
     swarm.classList.toggle('scrollable', !!list && matches.length > rows)
     if (list) {
       swarm.style.left = x - 30 + 'px'
@@ -475,7 +477,7 @@ function createCollection(localPreview) {
       const fog = swarm.parentElement.style
       fog.setProperty('--fog-x', x + 'px')
       fog.setProperty('--fog-y', first - spacing / 2 + 'px')
-      fog.setProperty('--fog-w', Math.min(width - x, group === 'support' ? 204 : 295) + 'px')
+      fog.setProperty('--fog-w', Math.min(width - x, 295) + 'px')
       fog.setProperty('--fog-h', rows * spacing + 'px')
     }
     let row = 0
@@ -485,13 +487,11 @@ function createCollection(localPreview) {
       b.reordered = listed && (moved || b.row !== nextRow)
       b.row = nextRow
       b.link.classList.toggle('listed', listed)
-      b.link.inert = !!code || (!listed && (!!group || b.type === 'support'))
-      if (b.type === 'support') b.link.hidden = !listed
+      b.link.inert = !!code || (!!group && !listed)
       if (listed) {
         b.link.hidden = false
         if (b.reordered) setLabel(b, 0)
         b.link.style.removeProperty('transform')
-        b.title.style.removeProperty('text-align')
       }
     }
     if (list) {
@@ -730,7 +730,6 @@ function createCollection(localPreview) {
 
   function makeRoom(zone, lights = insects) {
     for (const b of lights) {
-      if (b.type === 'support') continue
       const x = b.x ?? b.pos.x, y = b.y ?? b.pos.y
       // Reopening the same list must not add another push to the last one.
       if (!zoneKey || (!code && b.atRow)) b.anchor = { x, y }
@@ -745,7 +744,6 @@ function createCollection(localPreview) {
   }
 
   function resize() {
-    releaseVisitor()
     if (code && qr.inert) zoom.onfinish()
     if (code && width && height) {
       const x = (zoomOrigin.left + zoomOrigin.width / 2) / width * canvas.clientWidth
@@ -763,12 +761,7 @@ function createCollection(localPreview) {
     arrange()
   }
 
-  function flowerCenter() {
-    return { x: (flower.x - left) * unit, y: (flower.y - topY) * unit }
-  }
-
   function roam(b) {
-    if (b.type === 'support') return b.pos
     if (group || code) {
       const p = b.retreat
       const age = time - p.start
@@ -812,12 +805,6 @@ function createCollection(localPreview) {
       cy: inside(b.y + b.vy * momentum, height),
       arcX: entering ? -bend : bend * sin(b.phase),
       arcY: bend * .65 * cos(b.phase)
-    }
-    if (b.type === 'support') {
-      // Fan out from the blossom, reversing from the current point on a quick toggle.
-      const spread = (b.petal - (petals.length - 1) / 2) * Math.min(32, distance * .16)
-      if (entering) b.transfer.cx = inside(b.transfer.cx + spread, width)
-      b.transfer.arcX = spread
     }
   }
 
@@ -920,35 +907,6 @@ function createCollection(localPreview) {
 
   // Prepare the lights and sprites together so their reflections stay in sync.
   const sprites = []
-  function updateVisitor(free, dt) {
-    const { support, tools } = island
-    if (visitorHeld && free) {
-      // Pause just this orbit and its timeout, not the flower or other lights.
-      support.visitStart += dt
-      support.next += dt
-    }
-    const age = time - support.visitStart
-    if (!free || age >= support.visitDuration || petals.some(b => b.dock)) {
-      releaseVisitor()
-      if (!visitor.hidden) visitor.hidden = true
-      return
-    }
-    const fade = smooth(age / .65) * smooth((support.visitDuration - age) / .9)
-    const angle = 6 * PI * age / support.visitDuration + .2 * sin(age * 2)
-    const pulse = .68 + .32 * sin((visitorHeld ? time : age) * 3.5)
-    // Orbit the fixed stem so bending toward the pointer cannot move the target.
-    const radius = Math.min(56 + 6 * sin(age * 1.3), (support.x - tools.x) * .62)
-    const dx = fade * radius * sin(angle)
-    const dy = -6 + fade * Math.max(22 - support.y, 33 * cos(angle) - 53 + 4 * sin(age * 2.1))
-    const opacity = visitorHeld ? .95 : fade * (.65 + .27 * pulse)
-    sprites.push({ x: support.x + dx, y: support.y + dy, size: visitorHeld ? 1 : .74,
-      color: types.support[1], opacity, pulse, depth: 1, phase: 0, settled: 0 })
-    visitor.hidden = opacity < .095
-    if (!visitor.hidden) {
-      visitor.style.transform = 'translate(-50%, -50%) translate(' + dx + 'px,' + dy + 'px)'
-    }
-  }
-
   function updateLights() {
     sprites.length = 0
     const lights = [
@@ -959,20 +917,17 @@ function createCollection(localPreview) {
     const dt = Math.min(.08, time - lastPaint)
     lastPaint = time
     const free = !group && !code
-    const center = flowerCenter()
-    updateVisitor(free, dt)
     flight.advance(dt, free ? held : null, !free)
     if (list) sampleScroll(dt)
     const edgeRoom = list ? list.spacing * .2 : 0
     for (const b of insects) {
-      if (b.type === 'support') b.pos = center
       const listed = b.row >= 0
       const row = listed ? b.row - list.offset / list.spacing : -1
       const visible = listed && row > -.5 && row < list.rows - .5
       if (!b.presence && !visible && !b.atRow && !b.transfer && !b.dock && b !== held) {
         // Dormant works remain searchable, but have no invisible hit target.
         if (free && !b.link.hidden) b.link.hidden = true
-        const origin = free || b.type === 'support' ? b.pos : b.retreat
+        const origin = free ? b.pos : b.retreat
         b.x = origin.x
         b.y = origin.y
         b.vx = b.vy = b.wake = b.dock = 0
@@ -988,15 +943,14 @@ function createCollection(localPreview) {
         list[row < 0 ? 'above' : 'below'] = b
       }
       let target = visible ? { x: list.x, y: anchorY } : roam(b)
-      if (!visible && b.type !== 'support' && b !== held && hoverZones.length) target = avoidPreview(b, target)
+      if (!visible && b !== held && hoverZones.length) target = avoidPreview(b, target)
       moveLight(b, target, visible, dt)
       if (listed) updateLabel(b, rowY, anchorY, visible)
       const { link, x, y } = b
       const focus = free && held === b
       const attention = free && b.landing?.beacon ? .85 : 0
       b.wake = mix(b.wake, attention, reduced.matches ? 1 : 1 - Math.exp(-dt * 7))
-      const close = b.type === 'support' ? smooth(b.dock * 2) :
-        Math.max(b.dock, focus ? 1 : b.wake * b.presence)
+      const close = Math.max(b.dock, focus ? 1 : b.wake * b.presence)
       const depth = mix(b.depth, 1, close)
       const clock = time * (.95 + .19 * sin(b.phase))
       const wave = .5 + .5 * sin(clock + b.phase + .36 * sin(clock * .43 + b.phase))
@@ -1009,7 +963,7 @@ function createCollection(localPreview) {
         const overWord = smooth((365 * unit + 32 - Math.abs(x - width / 2)) / 45)
         opacity *= 1 - .9 * overWord * smooth((y - baseline + 27) / 40)
       }
-      if (free && b.type !== 'support') {
+      if (free) {
         const hidden = !focus && opacity < .095
         if (link.hidden !== hidden) link.hidden = hidden
         if (!hidden) {
